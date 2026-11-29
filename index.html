@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>window.__errtrap=1;addEventListener("error",function(e){document.title="ERR:"+e.message});</script>
+<title>النادي الأحمر — قاعة الأساطير 3D</title>
+<meta name="description" content="ستور افتراضي 3D: التيشيرتات الأسطورية على اللاعب — اطلب بضغطة واتساب.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --red:#C8102E; --red-dark:#8B0A1F; --gold:#D4AF37; --bg:#0B0B0F;
+  --card:#17171E; --card2:#1E1E27; --txt:#FFFFFF; --txt2:#B8B8C0; --line:#33333D;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:'Tajawal',system-ui,sans-serif;overflow:hidden}
+body[dir=ltr]{font-family:'Tajawal',system-ui,sans-serif}
+h1,h2,h3,.hfont{font-family:'Cairo',sans-serif}
+#app{position:fixed;inset:0}
+canvas{display:block}
+/* ---------- Loader ---------- */
+#loader{position:fixed;inset:0;background:radial-gradient(60% 60% at 50% 42%,#22101a 0%,var(--bg) 70%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:50;transition:opacity .3s}
+#loader.hide{opacity:0;pointer-events:none}
+#loader .logo{font-family:'Cairo';font-weight:900;font-size:26px;color:var(--red);text-shadow:0 0 30px rgba(200,16,46,.5)}
+#loader .sub{color:var(--txt2);font-size:14px}
+#bar{width:min(240px,70vw);height:4px;background:#262630;border-radius:99px;overflow:hidden}
+#bar i{display:block;height:100%;width:0%;background:var(--red);border-radius:99px;transition:width .2s}
+#liteSuggest{display:none;color:var(--txt2);font-size:13px}
+#liteSuggest button{color:var(--gold);background:none;border:1px solid var(--gold);border-radius:8px;padding:4px 10px;margin-inline-start:8px;font-family:inherit;cursor:pointer}
+/* ---------- HUD ---------- */
+.hud{position:fixed;z-index:10;transition:opacity .3s}
+body.loading .hud{opacity:0;pointer-events:none}
+#topbar{top:calc(env(safe-area-inset-top,0px) + 10px);inset-inline:12px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+#brand{pointer-events:auto;font-family:'Cairo';font-weight:900;font-size:16px;color:var(--txt);
+  background:rgba(23,23,30,.55);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);
+  padding:7px 14px;border-radius:99px}
+#brand b{color:var(--red)}
+#langBtn{pointer-events:auto;background:rgba(23,23,30,.55);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);
+  color:var(--txt);border-radius:99px;padding:7px 13px;font-size:13px;font-family:inherit;cursor:pointer}
+#legendInfo{top:calc(env(safe-area-inset-top,0px) + 60px);inset-inline:0;text-align:center;pointer-events:none}
+#seasonBadge{display:inline-block;font-size:11px;color:var(--gold);border:1px solid rgba(212,175,55,.5);
+  padding:2px 10px;border-radius:99px;background:rgba(20,20,26,.5);backdrop-filter:blur(8px)}
+#legendName{font-family:'Cairo';font-weight:900;font-size:24px;margin-top:4px;text-shadow:0 2px 18px rgba(0,0,0,.7)}
+#legendBio{font-size:12.5px;color:var(--txt2);margin-top:2px;text-shadow:0 1px 10px rgba(0,0,0,.8)}
+/* camera presets */
+#presets{top:calc(env(safe-area-inset-top,0px) + 178px);inset-inline-end:12px;display:flex;flex-direction:column;gap:8px}
+.pill{background:rgba(23,23,30,.55);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.1);color:var(--txt);
+  font-size:12.5px;padding:8px 14px;border-radius:99px;cursor:pointer;font-family:inherit;transition:all .2s}
+.pill.on{background:var(--red);border-color:var(--red);font-weight:700}
+/* side tools */
+#tools{top:calc(env(safe-area-inset-top,0px) + 178px);inset-inline-start:12px;display:flex;flex-direction:column;gap:8px}
+.tool{width:40px;height:40px;border-radius:12px;background:rgba(23,23,30,.55);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.1);color:var(--txt);font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+/* legend switcher */
+#legendStrip{bottom:calc(env(safe-area-inset-bottom,0px) + 148px);inset-inline:0;display:flex;gap:10px;justify-content:center;pointer-events:auto}
+.legendChip{display:flex;flex-direction:column;align-items:center;gap:4px;background:rgba(23,23,30,.55);backdrop-filter:blur(12px);
+  border:1.5px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 12px 6px;cursor:pointer;min-width:74px;opacity:.75;transition:all .2s}
+.legendChip.on{border-color:var(--gold);opacity:1;box-shadow:0 0 18px rgba(212,175,55,.25)}
+.legendChip .num{font-family:'Cairo';font-weight:900;font-size:19px;color:var(--red)}
+.legendChip.on .num{color:var(--gold)}
+.legendChip .yr{font-size:11px;color:var(--txt2)}
+/* product card + CTA */
+#productBar{bottom:calc(env(safe-area-inset-bottom,0px) + 0px);inset-inline:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px;
+  background:linear-gradient(180deg,transparent,rgba(11,11,15,.88) 30%)}
+#prodCard{display:flex;align-items:center;gap:10px;background:rgba(23,23,30,.72);backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:9px 12px}
+#prodThumb{width:46px;height:46px;border-radius:10px;background:#262630;flex-shrink:0;object-fit:cover}
+#prodMeta{flex:1;min-width:0}
+#prodName{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prodPrice{font-family:'Cairo';font-weight:900;font-size:16px;color:var(--txt);margin-top:1px}
+#prodPrice small{font-size:11px;color:var(--txt2);font-weight:400}
+#detailsBtn{background:none;border:1px solid var(--line);color:var(--txt2);border-radius:10px;padding:8px 12px;font-size:12.5px;font-family:inherit;cursor:pointer;flex-shrink:0}
+#orderRow{display:flex;gap:8px}
+#orderBtn{flex:1;height:52px;border:none;border-radius:14px;background:var(--red);color:#fff;font-family:'Cairo';font-weight:900;
+  font-size:16.5px;cursor:pointer;box-shadow:0 6px 24px rgba(200,16,46,.35);display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s}
+#orderBtn:active{transform:scale(.97);background:var(--red-dark)}
+#kickBtn{width:52px;height:52px;border-radius:14px;background:rgba(23,23,30,.72);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12);
+  color:var(--txt);font-size:21px;cursor:pointer;flex-shrink:0}
+/* ---------- Bottom sheet ---------- */
+#sheetBack{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;opacity:0;pointer-events:none;transition:opacity .3s}
+#sheet{position:fixed;inset-inline:0;bottom:0;z-index:41;background:var(--card);border-radius:22px 22px 0 0;
+  transform:translateY(102%);transition:transform .35s cubic-bezier(.2,.9,.25,1);max-height:78dvh;overflow-y:auto;padding:10px 18px calc(env(safe-area-inset-bottom,0px) + 18px)}
+body.sheetOpen #sheetBack{opacity:1;pointer-events:auto}
+body.sheetOpen #sheet{transform:translateY(0)}
+#sheet .grip{width:44px;height:4.5px;border-radius:99px;background:#3a3a46;margin:2px auto 14px}
+#sheetTitle{font-family:'Cairo';font-weight:900;font-size:19px}
+#sheetSeason{color:var(--gold);font-size:12px;margin-top:2px}
+#sheetBio{color:var(--txt2);font-size:14px;line-height:1.7;margin-top:10px}
+#swatches{display:flex;gap:10px;margin-top:14px}
+.sw{width:34px;height:34px;border-radius:50%;border:2.5px solid transparent;cursor:pointer;outline:2px solid rgba(255,255,255,.12);outline-offset:2px}
+.sw.on{border-color:var(--gold);outline-color:var(--gold)}
+#custRow{display:flex;gap:8px;margin-top:14px}
+#custRow input{flex:1;min-width:0;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);
+  padding:10px 12px;font-family:inherit;font-size:14px}
+#custNum{width:70px;flex:none!important;text-align:center}
+#sizes{display:flex;gap:8px;margin-top:14px}
+.size{flex:1;height:44px;border-radius:10px;background:none;border:1.5px solid var(--line);color:var(--txt);font-family:'Cairo';
+  font-weight:700;font-size:14px;cursor:pointer;min-width:44px}
+.size.on{background:var(--red);border-color:var(--red)}
+.size.off{opacity:.35;text-decoration:line-through;pointer-events:none}
+#payNote{font-size:12px;color:var(--txt2);margin-top:14px;line-height:1.7}
+#sheetOrder{width:100%;height:50px;margin-top:12px;border:none;border-radius:13px;background:var(--red);color:#fff;
+  font-family:'Cairo';font-weight:900;font-size:16px;cursor:pointer}
+/* toast */
+#toast{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 120px);inset-inline:0;margin-inline:auto;width:fit-content;max-width:84vw;
+  background:#22222C;border:1px solid var(--line);color:var(--txt);font-size:13.5px;padding:10px 16px;border-radius:12px;
+  z-index:60;opacity:0;pointer-events:none;transition:opacity .3s}
+#toast.show{opacity:1}
+/* rotate hint */
+#hint{position:fixed;top:50%;inset-inline:0;text-align:center;z-index:9;pointer-events:none;font-size:34px;
+  animation:hintMove 1.6s ease-in-out 2;opacity:0}
+@keyframes hintMove{0%,100%{transform:translateX(24px);opacity:.0}20%{opacity:.85}50%{transform:translateX(-24px);opacity:.85}80%{opacity:.85}}
+/* lite badge */
+#liteBadge{display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);inset-inline-start:12px;z-index:10;
+  background:rgba(23,23,30,.7);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:11.5px;color:var(--txt2)}
+#liteBadge button{color:var(--gold);background:none;border:none;font-family:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline}
+body.lite #liteBadge{display:block}
+@media (min-width:768px){
+  #legendName{font-size:30px}
+  #productBar{max-width:520px;margin-inline:auto;inset-inline:0}
+  #presets{flex-direction:row;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);inset-inline-end:16px}
+}
+</style>
+</head>
+<body class="loading" dir="rtl">
+<div id="app"></div>
+<div id="loader">
+  <div class="logo">النادي الأحمر</div>
+  <div class="sub" data-i18n="loading">جاري تجهيز الملعب...</div>
+  <div id="bar"><i></i></div>
+  <div id="liteSuggest"><span data-i18n="slow">النت بطيء؟</span><button id="goLite1" data-i18n="lite">النسخة الخفيفة</button></div>
+</div>
+<div class="hud" id="topbar">
+  <div id="brand">النادي <b>الأحمر</b> · قاعة الأساطير</div>
+  <button id="langBtn">EN</button>
+</div>
+<div class="hud" id="legendInfo">
+  <span id="seasonBadge"></span>
+  <div id="legendName"></div>
+  <div id="legendBio"></div>
+</div>
+<div class="hud" id="presets">
+  <button class="pill on" data-cam="front" data-i18n="camFront">الواجهة</button>
+  <button class="pill" data-cam="fabric" data-i18n="camFabric">القماش</button>
+  <button class="pill" data-cam="back" data-i18n="camBack">الضهر</button>
+</div>
+<div class="hud" id="tools">
+  <button class="tool" id="shotBtn" title="لقطة">📸</button>
+  <button class="tool" id="liteBtn" title="نسخة خفيفة">🍃</button>
+</div>
+<div id="hint">👆↔️</div>
+<div class="hud" id="legendStrip"></div>
+<div class="hud" id="productBar">
+  <div id="prodCard">
+    <canvas id="prodThumb" width="92" height="92"></canvas>
+    <div id="prodMeta">
+      <div id="prodName"></div>
+      <div id="prodPrice"></div>
+    </div>
+    <button id="detailsBtn" data-i18n="details">التفاصيل</button>
+  </div>
+  <div id="orderRow">
+    <button id="orderBtn"><span>⚽</span><span data-i18n="order">اطلب عبر واتساب</span></button>
+    <button id="kickBtn" title="شوط الكورة">🥅</button>
+  </div>
+</div>
+<div id="sheetBack"></div>
+<div id="sheet">
+  <div class="grip"></div>
+  <div id="sheetTitle"></div>
+  <div id="sheetSeason"></div>
+  <div id="sheetBio"></div>
+  <div class="hfont" style="margin-top:14px;font-weight:700;font-size:14px" data-i18n="color">اللون</div>
+  <div id="swatches"></div>
+  <div class="hfont" style="margin-top:14px;font-weight:700;font-size:14px" data-i18n="custom">طباعة الاسم والرقم</div>
+  <div id="custRow">
+    <input id="custName" maxlength="12" data-i18n-ph="namePh" placeholder="اسمك على الضهر">
+    <input id="custNum" maxlength="2" inputmode="numeric" placeholder="00">
+  </div>
+  <div class="hfont" style="margin-top:14px;font-weight:700;font-size:14px" data-i18n="size">المقاس</div>
+  <div id="sizes"></div>
+  <div id="payNote" data-i18n="pay"></div>
+  <button id="sheetOrder"><span data-i18n="order">اطلب عبر واتساب</span></button>
+</div>
+<div id="toast"></div>
+<div id="liteBadge"><span data-i18n="liteOn">النسخة الخفيفة شغالة</span> · <button id="goFull" data-i18n="full">جرّب الكاملة</button></div>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ================= Data ================= */
+const LEGENDS = [
+ {id:'l2008', num:'22', yr:'2008', color:'#C8102E', trim:'#FFFFFF',
+  nameAr:'أسطورة 2008', nameEn:'Legend 2008', bioAr:'موسم الدوري والقارة — صانع اللحظات الكبيرة.', bioEn:'League & continental season — the big-moment playmaker.', price:650},
+ {id:'l2013', num:'8',  yr:'2013', color:'#C8102E', trim:'#0B0B0F',
+  nameAr:'أسطورة 2013', nameEn:'Legend 2013', bioAr:'قائد الوسط — موسم اللقب الأفريقي الثامن.', bioEn:'Midfield leader — the eighth continental title season.', price:650},
+ {id:'l2020', num:'10', yr:'2020', color:'#C8102E', trim:'#D4AF37',
+  nameAr:'أسطورة 2020', nameEn:'Legend 2020', bioAr:'موسم الثلاثية — الجيل الذهبي الجديد.', bioEn:'The treble season — the new golden generation.', price:750},
+];
+const KITS = [
+ {id:'home', ar:'الأساسي أحمر', en:'Home Red',  c:'#C8102E', trim:'#FFFFFF'},
+ {id:'away', ar:'الاحتياطي أبيض', en:'Away White', c:'#F5F5F7', trim:'#C8102E'},
+ {id:'obs',  ar:'أسود أوبسيديان', en:'Obsidian',  c:'#14141A', trim:'#D4AF37'},
+ {id:'gold', ar:'الإصدار الذهبي', en:'Gold Edition', c:'#D4AF37', trim:'#14141A'},
+];
+const SIZES = ['S','M','L','XL'];
+const WA_NUMBER = '2010XXXXXXXX'; // ← رقم واتساب المتجر يتحط هنا
+const I18N = {
+ ar:{loading:'جاري تجهيز الملعب...',slow:'النت بطيء؟',lite:'النسخة الخفيفة',details:'التفاصيل',order:'اطلب عبر واتساب',
+     camFront:'الواجهة',camFabric:'القماش',camBack:'الضهر',color:'اللون',custom:'طباعة الاسم والرقم',namePh:'اسمك على الضهر',
+     size:'المقاس',pay:'الدفع عند الاستلام أو إنستاباي أو فودافون كاش — التأكيد على واتساب. استرجاع خلال 14 يوم.',
+     liteOn:'النسخة الخفيفة شغالة',full:'جرّب الكاملة',shirt:'تيشيرت',season:'موسم',egp:'جنيه',waOpened:'تم فتح واتساب — كمّل طلبك هناك',
+     saved:'اتحفظت اللقطة في التنزيلات'},
+ en:{loading:'Preparing the stadium...',slow:'Slow connection?',lite:'Lite mode',details:'Details',order:'Order on WhatsApp',
+     camFront:'Front',camFabric:'Fabric',camBack:'Back',color:'Color',custom:'Custom name & number',namePh:'Your name on back',
+     size:'Size',pay:'Cash on delivery, InstaPay or Vodafone Cash — confirmed on WhatsApp. 14-day returns.',
+     liteOn:'Lite mode is on',full:'Try full 3D',shirt:'Shirt',season:'Season',egp:'EGP',waOpened:'WhatsApp opened — finish your order there',
+     saved:'Screenshot saved to downloads'}
+};
+const state = { lang:'ar', legend:0, kit:0, size:'M', name:'', num:'', lite:false, cam:'front' };
+const T = k => I18N[state.lang][k] || k;
+
+/* ================= Renderer / Scene ================= */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = false;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0B0B0F');
+scene.fog = new THREE.Fog('#0B0B0F', 9, 22);
+
+const camera = new THREE.PerspectiveCamera(33, innerWidth/innerHeight, .1, 60);
+camera.position.set(0, 1.62, 5.0);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.5, 0);
+controls.enableDamping = true; controls.dampingFactor = .06;
+controls.minDistance = 1.6; controls.maxDistance = 7;
+controls.maxPolarAngle = Math.PI * .55; controls.minPolarAngle = Math.PI * .18;
+controls.enablePan = false;
+camera.lookAt(0, 1.5, 0);
+controls.update();
+
+/* environment (offline-safe procedural HDRI) */
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), .04).texture;
+
+/* 3-point broadcast rig */
+const key = new THREE.DirectionalLight('#F4F6FF', 2.6); key.position.set(2.2, 4.2, 3.2); scene.add(key);
+const rimL = new THREE.DirectionalLight('#FFFFFF', 3.2); rimL.position.set(-3.4, 3.4, -3.0); scene.add(rimL);
+const rimR = new THREE.DirectionalLight('#FFFFFF', 1.6); rimR.position.set(3.6, 2.6, -2.6); scene.add(rimR);
+const bounce = new THREE.PointLight('#C8102E', 4, 7, 2); bounce.position.set(0, .25, 1.4); scene.add(bounce);
+const amb = new THREE.AmbientLight('#3A3F52', .32); scene.add(amb);
+if(location.search.includes('flat=1')){ amb.intensity = 6; renderer.toneMapping = THREE.NoToneMapping; }
+
+/* ================= Jersey texture (canvas) ================= */
+function makeJerseyTexture({base, trim, num, name, front}){
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const x = c.getContext('2d');
+  x.fillStyle = base; x.fillRect(0,0,1024,1024);
+  // subtle weave
+  x.globalAlpha = .05; x.fillStyle = '#000';
+  for(let i=0;i<1024;i+=8){ x.fillRect(i,0,1,1024); x.fillRect(0,i,1024,1); }
+  x.globalAlpha = 1;
+  // trim: collar + sleeve hem band + side stripe
+  x.fillStyle = trim;
+  x.fillRect(0, 0, 1024, 26);                 // collar
+  x.fillRect(0, 980, 1024, 44);               // hem
+  x.fillRect(120, 0, 22, 1024); x.fillRect(882, 0, 22, 1024); // side stripes
+  x.textAlign = 'center'; x.fillStyle = trim;
+  if(front){
+    // crest circle + star (generic)
+    x.beginPath(); x.arc(512, 300, 74, 0, 7); x.lineWidth = 10; x.strokeStyle = trim; x.stroke();
+    x.font = '900 92px Cairo, Arial'; x.fillText('★', 512, 332);
+    x.font = '900 210px Cairo, Arial';
+    x.fillText(num, 512, 700);                // front number
+  } else {
+    x.font = '900 120px Cairo, Arial';
+    x.fillText((name||'').toUpperCase(), 512, 250); // back name
+    x.font = '900 340px Cairo, Arial';
+    x.fillText(num, 512, 620);                // back number
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+/* ================= Procedural player ================= */
+const player = new THREE.Group();
+const mats = {
+  skin:   new THREE.MeshPhysicalMaterial({color:'#96683F', roughness:.62, metalness:0}),
+  hair:   new THREE.MeshPhysicalMaterial({color:'#151312', roughness:.6}),
+  shorts: new THREE.MeshPhysicalMaterial({color:'#D8D8DE', roughness:.85}),
+  socks:  new THREE.MeshPhysicalMaterial({color:'#8E0B21', roughness:.9}),
+  cleats: new THREE.MeshPhysicalMaterial({color:'#14141A', roughness:.28, clearcoat:.35}),
+};
+let jerseyFrontMat = null, jerseyBackMat = null, jerseySideMat = null;
+function buildJerseyMats(){
+  const lg = LEGENDS[state.legend], kit = KITS[state.kit];
+  const base = kit.id==='home' ? lg.color : kit.c;
+  const trim = kit.id==='home' ? lg.trim : kit.trim;
+  const num = state.num || lg.num;
+  const name = state.name;
+  const opts = {roughness:.9, metalness:0, sheen:.25, sheenRoughness:.9, sheenColor:new THREE.Color('#888888'), envMapIntensity:.35};
+  const mf = makeJerseyTexture({base, trim, num, name, front:true});
+  const mb = makeJerseyTexture({base, trim, num, name, front:false});
+  const ms = makeJerseyTexture({base, trim, num:'', name:'', front:true});
+  // clear big prints on sides: redraw side canvas simpler
+  jerseyFrontMat?.map?.dispose(); jerseyBackMat?.map?.dispose(); jerseySideMat?.map?.dispose();
+  jerseyFrontMat?.dispose(); jerseyBackMat?.dispose(); jerseySideMat?.dispose();
+  jerseyFrontMat = new THREE.MeshPhysicalMaterial({map:mf, ...opts});
+  jerseyBackMat  = location.search.includes('mat=1') ? new THREE.MeshBasicMaterial({color:'#00FF00'}) : new THREE.MeshPhysicalMaterial({map:mb, ...opts});
+  jerseySideMat  = new THREE.MeshPhysicalMaterial({map:ms, ...opts});
+  return {base, trim};
+}
+function box(w,h,d,matArr){ return new THREE.Mesh(new THREE.BoxGeometry(w,h,d), matArr); }
+
+/* torso: [right, left, top, bottom, front, back] */
+const torso = box(.46,.56,.24, null);
+const arms = {}, legs = {};
+function buildPlayer(){
+  const {trim} = buildJerseyMats();
+  torso.material = [jerseySideMat, jerseySideMat, jerseySideMat, jerseySideMat, jerseyFrontMat, jerseyBackMat];
+  torso.position.y = 1.18; player.add(torso);
+  // neck + head
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.055,.06,.08,12), mats.skin); neck.position.y = 1.5; player.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.115, 24, 18), mats.skin); head.position.y = 1.63; head.scale.set(.92,1.05,.98); player.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(.118, 24, 18, 0, Math.PI*2, 0, Math.PI*.55), mats.hair);
+  hair.position.set(0,1.645,-.008); player.add(hair);
+  // arms (shoulder pivot groups)
+  ['L','R'].forEach(s=>{
+    const g = new THREE.Group(); g.position.set(s==='L'? .30 : -.30, 1.42, 0);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(.05,.28,4,10), mats.skin); upper.position.y = -.17; g.add(upper);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.075,.068,.14,12), jerseySideMat); sleeve.position.y = -.05; g.add(sleeve);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.05,10,8), mats.skin); hand.position.y = -.36; g.add(hand);
+    g.rotation.z = s==='L'? -.14 : .14;
+    player.add(g); arms[s]=g;
+  });
+  // shorts
+  const shorts = box(.44,.22,.25,[mats.shorts,mats.shorts,mats.shorts,mats.shorts,mats.shorts,mats.shorts]);
+  shorts.position.y = .82; player.add(shorts);
+  // legs (hip pivot groups)
+  ['L','R'].forEach(s=>{
+    const g = new THREE.Group(); g.position.set(s==='L'? .12 : -.12, .72, 0);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(.075,.3,4,10), mats.skin); thigh.position.y = -.2; g.add(thigh);
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(.055,.05,.34,12), mats.socks); sock.position.y = -.55; g.add(sock);
+    const cleat = box(.11,.07,.26,[mats.cleats,mats.cleats,mats.cleats,mats.cleats,mats.cleats,mats.cleats]);
+    cleat.position.set(0,-.76,.05); g.add(cleat);
+    player.add(g); legs[s]=g;
+  });
+}
+buildPlayer();
+player.position.y = .875; // cleats rest on podium top (.80)
+scene.add(player);
+
+/* ================= Ball ================= */
+function makeBallTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=512; const x=c.getContext('2d');
+  x.fillStyle='#F2F2F2'; x.fillRect(0,0,512,512);
+  x.fillStyle='#14141A';
+  for(let i=0;i<7;i++){ const px=60+ (i%4)*130, py=70+Math.floor(i/4)*250+((i%2)*60);
+    x.beginPath(); for(let k=0;k<5;k++){const a=-Math.PI/2+k*2*Math.PI/5; x[k?'lineTo':'moveTo'](px+34*Math.cos(a),py+34*Math.sin(a));} x.closePath(); x.fill(); }
+  x.fillStyle='#C8102E'; x.beginPath(); x.arc(470,470,26,0,7); x.fill();
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+const ball = new THREE.Mesh(new THREE.SphereGeometry(.11, 28, 20), new THREE.MeshPhysicalMaterial({map:makeBallTexture(), roughness:.4}));
+ball.position.set(.42, .91, .3); scene.add(ball);
+
+/* ================= Podium + floor + tunnel ================= */
+const podium = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.15,.12,48),
+  new THREE.MeshPhysicalMaterial({color:'#101016', roughness:.35, metalness:.25}));
+podium.material.envMapIntensity = .25; podium.position.y = .74; scene.add(podium);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06,.014,10,64),
+  new THREE.MeshPhysicalMaterial({color:'#D4AF37', roughness:.3, metalness:.8, emissive:'#3a2f10', emissiveIntensity:.4}));
+ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
+// soft contact shadow (fake, radial gradient sprite)
+(function(){
+  const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d');
+  const g=x.createRadialGradient(128,128,10,128,128,120); g.addColorStop(0,'rgba(0,0,0,.55)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=g; x.fillRect(0,0,256,256);
+  const t=new THREE.CanvasTexture(c);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.3), new THREE.MeshBasicMaterial({map:t, transparent:true, depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.y=.805; scene.add(m);
+})();
+// stadium tunnel dome
+(function(){
+  const c=document.createElement('canvas'); c.width=4; c.height=256; const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,256); g.addColorStop(0,'#141824'); g.addColorStop(1,'#070910');
+  x.fillStyle=g; x.fillRect(0,0,4,256);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(20,32,16,0,Math.PI*2,0,Math.PI*.55),
+    new THREE.MeshBasicMaterial({map:t, side:THREE.BackSide, fog:false}));
+  scene.add(dome);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(20,48), new THREE.MeshStandardMaterial({color:'#05060A', roughness:1}));
+  floor.material.envMapIntensity = .08;
+  floor.rotation.x=-Math.PI/2; floor.position.y=.001; scene.add(floor);
+})();
+// floodlight cones + dust
+const cones=[];
+[['#9FB4FF',-3.2,5.5,-1.5],['#9FB4FF',3.2,5.5,-1.5],['#FFD9A0',0,6,-4]].forEach(([col,x,y,z])=>{
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(1.5,5,20,1,true),
+    new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.05, side:THREE.DoubleSide, depthWrite:false}));
+  cone.position.set(x,y-2.5,z); scene.add(cone); cones.push(cone);
+});
+(function(){
+  const n=140, pos=new Float32Array(n*3);
+  for(let i=0;i<n;i++){ pos[i*3]=(Math.random()-.5)*8; pos[i*3+1]=Math.random()*4.5+.4; pos[i*3+2]=(Math.random()-.5)*8; }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const pts=new THREE.Points(g, new THREE.PointsMaterial({color:'#BFD0FF', size:.015, transparent:true, opacity:.35, depthWrite:false}));
+  scene.add(pts);
+})();
+
+/* rebuild kit textures on any change and rebind materials */
+function rebuildKit(){
+  buildJerseyMats();
+  torso.material = [jerseySideMat, jerseySideMat, jerseySideMat, jerseySideMat, jerseyFrontMat, jerseyBackMat];
+  arms.L.children[1].material = jerseySideMat;
+  arms.R.children[1].material = jerseySideMat;
+  drawThumb();
+}
+
+/* ================= Animation (procedural idle + kick) ================= */
+const clock = new THREE.Clock();
+function animate(){
+  if(state.lite) return;
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  // breathing idle: subtle torso scale, arm sway, weight shift
+  const br = Math.sin(t*1.6);
+  torso.scale.y = 1 + br*.006;
+  player.position.y = .875 + Math.sin(t*1.1)*.004;
+  player.rotation.y = Math.sin(t*.35)*.05;
+  arms.L.rotation.x = Math.sin(t*1.2)*.05 + br*.02;
+  arms.R.rotation.x = Math.sin(t*1.2+1)*.05 - br*.02;
+  // auto kick about every 10s (or via button)
+  if(t - kickStart > 10) kickStart = t;
+  renderKick(t);
+  controls.update();
+  renderer.render(scene, camera);
+}
+let kickStart = -10;
+function renderKick(t){
+  const k = t - kickStart;
+  if(k < 0 || k > 1.4){ legs.R.rotation.x = 0; legs.L.rotation.x = 0; ball.position.set(.42,.91,.3); ball.rotation.set(0,0,0); return; }
+  // wind up (0-.35), strike (.35-.55), follow through (.55-1.4)
+  let a;
+  if(k < .35) a = -.55 * (k/.35);
+  else if(k < .55) a = -.55 + 1.35*((k-.35)/.2);
+  else a = .8 - .8*((k-.55)/.85);
+  legs.R.rotation.x = a;
+  legs.L.rotation.x = -a*.15;
+  if(k >= .5 && k < 1.1){
+    const p = (k-.5)/.6;
+    ball.position.x = .42 + p*.3;
+    ball.position.z = .3 + p*2.4;
+    ball.position.y = .91 + Math.sin(p*Math.PI)*.55;
+    ball.rotation.x -= .25;
+  }
+}
+document.getElementById('kickBtn').onclick = ()=>{ kickStart = clock.getElapsedTime(); };
+
+/* ================= Camera presets ================= */
+const CAMS = {
+  front: {pos:[0,1.62,5.0], tgt:[0,1.5,0]},
+  fabric:{pos:[.45,2.0,1.6], tgt:[0,2.0,0]},
+  back:  {pos:[0,1.62,-5.0], tgt:[0,1.5,0]},
+};
+let camAnim = null;
+function goCam(id){
+  state.cam = id;
+  document.querySelectorAll('#presets .pill').forEach(p=>p.classList.toggle('on', p.dataset.cam===id));
+  const c = CAMS[id];
+  camAnim = {t:0, fromP:camera.position.clone(), fromT:controls.target.clone(),
+             toP:new THREE.Vector3(...c.pos), toT:new THREE.Vector3(...c.tgt)};
+}
+(function camLoop(){
+  requestAnimationFrame(camLoop);
+  if(!camAnim) return;
+  camAnim.t = Math.min(1, camAnim.t + .035);
+  const e = 1-Math.pow(1-camAnim.t,3);
+  camera.position.lerpVectors(camAnim.fromP, camAnim.toP, e);
+  controls.target.lerpVectors(camAnim.fromT, camAnim.toT, e);
+  if(camAnim.t>=1) camAnim = null;
+})();
+document.querySelectorAll('#presets .pill').forEach(p=>p.onclick=()=>goCam(p.dataset.cam));
+
+/* ================= UI: legends ================= */
+const strip = document.getElementById('legendStrip');
+LEGENDS.forEach((lg,i)=>{
+  const b = document.createElement('button');
+  b.className = 'legendChip' + (i===0?' on':'');
+  b.innerHTML = `<span class="num">${lg.num}</span><span class="yr">${lg.yr}</span>`;
+  b.onclick = ()=>{
+    state.legend = i;
+    document.querySelectorAll('.legendChip').forEach((c,j)=>c.classList.toggle('on', j===i));
+    state.num=''; state.name=''; document.getElementById('custName').value=''; document.getElementById('custNum').value='';
+    rebuildKit(); refreshInfo();
+  };
+  strip.appendChild(b);
+});
+function refreshInfo(){
+  const lg = LEGENDS[state.legend];
+  const ar = state.lang==='ar';
+  document.getElementById('seasonBadge').textContent = `${T('season')} ${lg.yr} · #${state.num||lg.num}`;
+  document.getElementById('legendName').textContent = ar? lg.nameAr : lg.nameEn;
+  document.getElementById('legendBio').textContent = ar? lg.bioAr : lg.bioEn;
+  document.getElementById('prodName').textContent = `${T('shirt')} ${ar? lg.nameAr : lg.nameEn}`;
+  document.getElementById('prodPrice').innerHTML = `${lg.price} <small>${T('egp')}</small>`;
+  document.getElementById('sheetTitle').textContent = `${T('shirt')} ${ar? lg.nameAr : lg.nameEn} · #${state.num||lg.num}`;
+  document.getElementById('sheetSeason').textContent = `${T('season')} ${lg.yr}`;
+  document.getElementById('sheetBio').textContent = ar? lg.bioAr : lg.bioEn;
+}
+/* thumbnail */
+function drawThumb(){
+  const lg = LEGENDS[state.legend], kit = KITS[state.kit];
+  const base = kit.id==='home'? lg.color : kit.c, trim = kit.id==='home'? lg.trim : kit.trim;
+  const c = document.getElementById('prodThumb'), x = c.getContext('2d');
+  x.clearRect(0,0,92,92);
+  x.fillStyle='#262630'; x.fillRect(0,0,92,92);
+  x.fillStyle=base;
+  x.beginPath(); x.moveTo(26,20); x.lineTo(38,12); x.lineTo(54,12); x.lineTo(66,20); x.lineTo(78,34); x.lineTo(66,42);
+  x.lineTo(64,34); x.lineTo(64,80); x.lineTo(28,80); x.lineTo(28,34); x.lineTo(26,42); x.lineTo(14,34); x.closePath(); x.fill();
+  x.fillStyle=trim; x.font='900 26px Cairo, Arial'; x.textAlign='center';
+  x.fillText(state.num||lg.num, 46, 58);
+}
+
+/* ================= UI: sheet, sizes, swatches, custom ================= */
+const openSheet = o => document.body.classList.toggle('sheetOpen', o);
+document.getElementById('detailsBtn').onclick = ()=>openSheet(true);
+document.getElementById('sheetBack').onclick = ()=>openSheet(false);
+const sizesEl = document.getElementById('sizes');
+SIZES.forEach(s=>{
+  const b=document.createElement('button'); b.className='size'+(s===state.size?' on':''); b.textContent=s;
+  b.onclick=()=>{ state.size=s; document.querySelectorAll('.size').forEach(x=>x.classList.toggle('on',x.textContent===s)); };
+  sizesEl.appendChild(b);
+});
+const swEl = document.getElementById('swatches');
+KITS.forEach((k,i)=>{
+  const b=document.createElement('button'); b.className='sw'+(i===0?' on':''); b.style.background=k.c; b.title = state.lang==='ar'?k.ar:k.en;
+  b.onclick=()=>{ state.kit=i; document.querySelectorAll('.sw').forEach((x,j)=>x.classList.toggle('on',j===i)); rebuildKit(); };
+  swEl.appendChild(b);
+});
+let custTimer;
+document.getElementById('custName').oninput = e=>{ clearTimeout(custTimer); custTimer=setTimeout(()=>{ state.name=e.target.value.trim(); rebuildKit(); },350); };
+document.getElementById('custNum').oninput = e=>{ e.target.value=e.target.value.replace(/\D/g,'').slice(0,2); clearTimeout(custTimer); custTimer=setTimeout(()=>{ state.num=e.target.value; rebuildKit(); refreshInfo(); },350); };
+
+/* ================= WhatsApp order ================= */
+function order(){
+  const lg = LEGENDS[state.legend], kit = KITS[state.kit];
+  const ref = 'RC-' + new Date().toISOString().slice(2,10).replace(/-/g,'') + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
+  const txt = state.lang==='ar'
+    ? `طلب من ستور النادي الأحمر 3D ⚽%0Aرقم الطلب: ${ref}%0aالمنتج: تيشيرت ${lg.nameAr} (${kit.ar})%0aرقم: ${state.num||lg.num}${state.name? '%0aاسم الطباعة: '+state.name:''}%0aمقاس: ${state.size}%0aالسعر: ${lg.price} جنيه`
+    : `Order from Red Club 3D store ⚽%0ARef: ${ref}%0aItem: ${lg.nameEn} shirt (${kit.en})%0aNumber: ${state.num||lg.num}${state.name? '%0aPrint name: '+state.name:''}%0aSize: ${state.size}%0aPrice: ${lg.price} EGP`;
+  window.open(`https://wa.me/${WA_NUMBER}?text=${txt}`,'_blank');
+  toast(T('waOpened'));
+}
+document.getElementById('orderBtn').onclick = order;
+document.getElementById('sheetOrder').onclick = order;
+
+/* ================= screenshot / toast / lite / lang ================= */
+function toast(msg){ const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),3500); }
+document.getElementById('shotBtn').onclick = ()=>{
+  renderer.render(scene,camera);
+  const a=document.createElement('a'); a.download='legend-shot.png'; a.href=renderer.domElement.toDataURL('image/png'); a.click();
+  toast(T('saved'));
+};
+function setLite(on){
+  state.lite = on; document.body.classList.toggle('lite', on);
+  if(on){ renderer.render(scene,camera); } else { clock.start(); animate(); }
+}
+document.getElementById('liteBtn').onclick = ()=>setLite(true);
+document.getElementById('goLite1').onclick = ()=>setLite(true);
+document.getElementById('goFull').onclick = ()=>setLite(false);
+document.getElementById('langBtn').onclick = ()=>{
+  state.lang = state.lang==='ar' ? 'en' : 'ar';
+  const ar = state.lang==='ar';
+  document.body.dir = ar? 'rtl':'ltr';
+  document.documentElement.lang = state.lang;
+  document.getElementById('langBtn').textContent = ar? 'EN':'عربي';
+  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent = T(el.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(el=>el.placeholder = T(el.dataset.i18nPh));
+  refreshInfo();
+};
+
+/* ================= boot / resize ================= */
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+const SHOT = location.search.includes('shot=1');
+let prog = 0;
+const barEl = document.querySelector('#bar i');
+if(location.search.includes('spin=1')) player.rotation.y = Math.PI;
+const SHOTCAM = (location.search.match(/cam=(\w+)/)||[])[1];
+if(SHOTCAM && CAMS[SHOTCAM]){
+  camera.position.set(...CAMS[SHOTCAM].pos);
+  controls.target.set(...CAMS[SHOTCAM].tgt);
+  camera.lookAt(...CAMS[SHOTCAM].tgt); controls.update();
+}
+if(SHOT){
+  document.getElementById('loader').style.display='none';
+  document.body.classList.remove('loading');
+  document.getElementById('hint').style.display='none';
+}
+const boot = setInterval(()=>{
+  prog = Math.min(100, prog + 8 + Math.random()*10);
+  barEl.style.width = prog + '%';
+  if(prog >= 100){
+    clearInterval(boot);
+    document.getElementById('loader').classList.add('hide');
+    document.body.classList.remove('loading');
+    const hint = document.getElementById('hint'); hint.style.opacity = 1;
+    setTimeout(()=>hint.style.display='none', 3400);
+  }
+}, SHOT? 1e9 : 120);
+setTimeout(()=>{ if(document.body.classList.contains('loading')) document.getElementById('liteSuggest').style.display='block'; }, 8000);
+// auto-lite for weak devices
+if((navigator.hardwareConcurrency||8) <= 2 || /Android 4|iPhone OS [89]_/.test(navigator.userAgent)){
+  setLite(true); document.getElementById('loader').classList.add('hide'); document.body.classList.remove('loading');
+}
+refreshInfo(); drawThumb();
+renderer.render(scene, camera);
+if(SHOT){
+  try{
+    const g = renderer.getContext();
+    const px = new Uint8Array(4);
+    g.readPixels(Math.floor(innerWidth/2), Math.floor(innerHeight/2), 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+    const pts=[[.5,.5],[.5,.33],[.5,.66],[.33,.5],[.66,.5]].map(([a,b])=>{
+      const p=new Uint8Array(4);
+      g.readPixels(Math.floor(innerWidth*a), Math.floor(innerHeight*b),1,1,g.RGBA,g.UNSIGNED_BYTE,p);
+      return p[0]+','+p[1]+','+p[2];
+    });
+    const v=new THREE.Vector3(0,1.2,0).project(camera);
+    const bc = jerseyBackMat.map && jerseyBackMat.map.image;
+    let bp='none';
+    if(bc){ const d=bc.getContext('2d').getImageData(512,226,1,1).data; bp=d[0]+','+d[1]+','+d[2]; }
+    document.title = 'BACKCANVAS@226:'+bp;
+    const img=document.createElement('img');
+    img.id='sceneimg';
+    img.src=renderer.domElement.toDataURL('image/png');
+    img.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:5';
+    document.body.appendChild(img);
+    document.title='ROT:'+camera.rotation.toArray().slice(0,3).map(n=>(+n).toFixed(2)).join(',')+' TGT:'+controls.target.toArray().map(n=>n.toFixed(2)).join(',')+' CAM:'+camera.position.toArray().map(n=>n.toFixed(2)).join(',')+' FOV:'+camera.fov+' ASPECT:'+camera.aspect.toFixed(2)+' NDC:'+v.x.toFixed(2)+','+v.y.toFixed(2)+' W:'+innerWidth+'x'+innerHeight;
+  }catch(err){ document.title = 'DBGERR:'+err.message; }
+}
+animate();
+</script>
+</body>
+</html>
