@@ -149,7 +149,7 @@ body.lite #liteBadge{display:block}
 </div>
 <div class="hud" id="tools">
   <button class="tool" id="waveBtn" title="تحية 👋">👋</button>
-  <button class="tool" id="juggleBtn" title="تنطيط ⚽">⚽</button>
+  <button class="tool" id="juggleBtn" title="تمريرة ⚽">⚽</button>
   <button class="tool" id="shotBtn" title="لقطة">📸</button>
   <button class="tool" id="liteBtn" title="نسخة خفيفة">🍃</button>
 </div>
@@ -615,7 +615,8 @@ function drawShannonKit(){
 /* kit tint for the Mixamo player + back name/number patch */
 let mixamoPlayer=null, mixer=null, topsMat=null, bottomsMat=null, backPatch=null, topsObj=null;
 let idleAction=null, kickAction=null, kickDur=1.53, socksMat=null, shoesMat=null, bonePrefix='mixamorig';
-let waveT=-1, waveW=0, juggleOn=false, juggleW=0, jugCycles=0;
+let currentAction=null, waveAction=null, passAction=null, playAction=null, updateBall=null, ballRest=null;
+
 const CHARS={
   remy:   {file:'player.glb',  shirt:'Tops',       shorts:'Bottoms',     shoes:'Shoes'},
   shannon:{file:'shannon.glb', shirt:'Ch38_Shirt', shorts:'Ch38_Shorts', socks:'Ch38_Socks', shoes:'Ch38_Shoes'},
@@ -739,7 +740,7 @@ gltfLoader.load(CHAR.file, (g)=>{
   scene.add(mixamoPlayer);
   player.visible = false;
   applyKitTint(); if(CHAR===CHARS.shannon) drawShannonKit(); makeBackPatch(); makeChestPatch();
-  let hipsRestY=null; const B={}; window.__B=B; let bindQ=null;
+  let hipsRestY=null; const B={}; window.__B=B;
   mixamoPlayer.traverse(o=>{ if(o.isBone){ const m=o.name.match(/^mixamorig\d*/); if(m) bonePrefix=m[0];
     if(o.name===bonePrefix+'Hips') hipsRestY=o.position.y;
     ['RightArm','LeftArm','RightForeArm','LeftForeArm','RightHand','LeftHand',
@@ -753,132 +754,102 @@ gltfLoader.load(CHAR.file, (g)=>{
     ref.getWorldQuaternion(qA); bone.parent.getWorldQuaternion(qP);
     qT.copy(qP).invert().multiply(qA); bone.quaternion.slerp(qT,k); };
   const QP=new URLSearchParams(location.search);
-  const qf=(k,d)=>parseFloat(QP.get(k)||d);
-  const PCFG={ulL:qf('ulL',0.30), ulR:qf('ulR',0.30), ll:qf('ll',-0.45), sp:qf('sp',0), sp1:qf('sp1',0), hp:qf('hp',0.35), hd:qf('hd',0)};
-  window.__setWave=(v)=>{ waveW=v; };
-  window.__setJug=(c,w)=>{ jugCycles=c; juggleW=w; };
-  let groundRef=null;
-  window.__groundSetup=function(){
-    mixamoPlayer.updateMatrixWorld(true);
-    let so=null; mixamoPlayer.traverse(o=>{ if(o.isMesh&&o.name===CHAR.shoes) so=o; });
-    if(so&&so.getVertexPosition){
-      let minY=Infinity; const v=new THREE.Vector3();
-      const n=so.geometry.attributes.position.count;
-      for(let i=0;i<n;i+=2){ so.getVertexPosition(i,v); v.applyMatrix4(so.matrixWorld); if(v.y<minY) minY=v.y; }
-      mixamoPlayer.position.y += (.8015-minY);
-      mixamoPlayer.updateMatrixWorld(true);
-    }
-    const lv=new THREE.Vector3(), rv=new THREE.Vector3();
-    if(B.LeftFoot&&B.RightFoot){ B.LeftFoot.getWorldPosition(lv); B.RightFoot.getWorldPosition(rv);
-      groundRef={rootY:mixamoPlayer.position.y, ly:lv.y, ry:rv.y}; }
-  };
-  const _gv=new THREE.Vector3(), _tv=new THREE.Vector3();
-  const _ba=new THREE.Vector3(), _bb=new THREE.Vector3(), _bq=new THREE.Quaternion(), _bpq=new THREE.Quaternion();
-  function aimBone(bone, child, targetDir, k){
-    if(!bone||!child||k<=0) return;
-    bone.getWorldPosition(_ba); child.getWorldPosition(_bb); _bb.sub(_ba).normalize();
-    _bq.setFromUnitVectors(_bb, targetDir);
-    bone.parent.getWorldQuaternion(_bpq);
-    bone.quaternion.premultiply(_bpq.clone().invert().multiply(_bq).multiply(_bpq).slerp(new THREE.Quaternion(),1-k));
-  }
-  window.__posture=function(){
-    const kw=window.__kickHold?1:((kickAction && kickAction.isScheduled())?kickAction.getEffectiveWeight():0);
-    const w=Math.max(0,1-kw);
-    if(!window.__postdbg) window.__postdbg='kw='+kw.toFixed(3)+' w='+w.toFixed(3)+' bindQ='+(bindQ?bindQ.size:'null')+' RA='+(!!B.RightArm);
-    if(bindQ && w>0.001 && B.RightArm){
-      bindQ.forEach((rec,bone)=>{ bone.quaternion.slerp(rec.q,w); bone.position.lerp(rec.p,w); });
-      // arms from T-pose down to the sides (measured world-space aim)
-      const awR=w*(1-waveW), awL=w;
-      aimBone(B.RightArm,B.RightForeArm,_tv.set(-0.22,-0.975,0.05).normalize(),awR);
-      aimBone(B.LeftArm,B.LeftForeArm,_tv.set(0.22,-0.975,0.05).normalize(),awL);
-      aimBone(B.RightForeArm,B.RightHand,_tv.set(-0.32,-0.88,0.30).normalize(),awR);
-      aimBone(B.LeftForeArm,B.LeftHand,_tv.set(0.32,-0.88,0.30).normalize(),awL);
+  /* ================= AnimationMixer state machine: 100% real Mixamo mocap =================
+     No procedural bone overrides. The mixer drives the whole skeleton (clavicles,
+     spine, hips, head, fingers). Ball kinematics track the real foot bone. */
+  const boneNames=new Set(); mixamoPlayer.traverse(o=>{ if(o.isBone) boneNames.add(o.name); });
+  const ballR=0.11, podiumTopY=0.8015;
+  let ballFlying=false, ballT=0; const ballVel=new THREE.Vector3(); const footPos=new THREE.Vector3();
 
-      // natural life: breathing (chest + shoulders), weight sway, head look-around
-      const et=clock.elapsedTime;
-      if(B.Spine2) B.Spine2.rotateOnWorldAxis(xAxis, Math.sin(et*1.6)*0.020*w);
-      if(B.Spine1) B.Spine1.rotateOnWorldAxis(xAxis, Math.sin(et*1.6)*0.012*w);
-      if(B.Spine) B.Spine.rotateOnWorldAxis(zAxis, Math.sin(et*0.5)*0.008*w);
-      if(B.LeftShoulder) B.LeftShoulder.rotateOnWorldAxis(yAxis, Math.sin(et*1.6)*0.015*w);
-      if(B.RightShoulder) B.RightShoulder.rotateOnWorldAxis(yAxis, -Math.sin(et*1.6)*0.015*w);
-      if(B.Hips) B.Hips.position.x += Math.sin(et*0.45)*0.015*w;
-      if(B.Head && waveW<0.3){ B.Head.rotateOnWorldAxis(yAxis, Math.sin(et*0.23)*0.14*w); B.Head.rotateOnWorldAxis(xAxis, Math.sin(et*0.31)*0.03*w); }
-    }
-    if(waveW>0.001 && B.RightArm){
-      // upper arm out to the side ~52deg from vertical, slightly forward
-      aimBone(B.RightArm,B.RightForeArm,_tv.set(-0.87,0.50,0.18).normalize(),waveW);
-      // elbow bent ~100deg: hand beside the cheek, oscillating side to side (2-3 friendly waves)
-      aimBone(B.RightForeArm,B.RightHand,_tv.set(0.55+Math.sin(clock.elapsedTime*8)*0.28,0.83,0.10).normalize(),waveW);
-      if(B.Head) B.Head.rotateOnWorldAxis(zAxis,0.10*waveW);
-    }
-    if(juggleW>0.001 && B.LeftUpLeg){
-      const p=((jugCycles%1)+1)%1, side=Math.floor(jugCycles)%2;
-      const lift=Math.cos(2*Math.PI*p)*.5+.5;
-      const A=side?B.LeftUpLeg:B.RightUpLeg, K=side?B.LeftLeg:B.RightLeg;
-      A.rotateOnWorldAxis(xAxis,-0.62*lift*juggleW);
-      K.rotateOnWorldAxis(xAxis,-0.55*lift*juggleW);
-      // athletic counter-balance: hips toward standing leg, torso lean, arms out
-      const sgn=side?1:-1;
-      if(B.Hips) B.Hips.rotateOnWorldAxis(zAxis, sgn*0.055*lift*juggleW);
-      if(B.Spine){ B.Spine.rotateOnWorldAxis(zAxis, -sgn*0.045*lift*juggleW); B.Spine.rotateOnWorldAxis(xAxis, 0.05*lift*juggleW); }
-      aimBone(B.RightArm,B.RightForeArm,_tv.set(-0.58,-0.70,0.18).normalize(), juggleW*lift*0.65);
-      aimBone(B.LeftArm,B.LeftForeArm,_tv.set(0.58,-0.70,0.18).normalize(), juggleW*lift*0.65);
-      // ball: lowest point just above the raised instep at contact (p=0/1), apex mid-flight
-      const R={x:-.30,z:.48}, L={x:-.44,z:.52};
-      const from=side?R:L, to=side?L:R;
-      ball.position.set(from.x+(to.x-from.x)*p, .925+.20*4*p*(1-p), from.z+(to.z-from.z)*p);
-      ball.rotation.x-=.30;
-      ballShadow.position.set(ball.position.x,.807,ball.position.z);
-      ballShadow.material.opacity=Math.max(.15,1-(ball.position.y-.905)*1.2);
-    }
-    if(kw<0.5 && juggleW<0.5 && groundRef && B.LeftFoot){
-      B.LeftFoot.getWorldPosition(_gv); const dy1=_gv.y-groundRef.ly;
-      B.RightFoot.getWorldPosition(_gv); const dy2=_gv.y-groundRef.ry;
-      mixamoPlayer.position.y = groundRef.rootY - Math.min(dy1,dy2);
-    }
-    if(B.LeftFoot && footShL){
-      B.LeftFoot.getWorldPosition(_gv); footShL.position.set(_gv.x,.806,_gv.z);
-      B.RightFoot.getWorldPosition(_gv); footShR.position.set(_gv.x,.806,_gv.z);
-    }
-  };
   const remapClip=(clip)=>{
+    let matched=0;
     for(const tr of clip.tracks){
-      tr.name=tr.name.replace(/^mixamorig\d*/, bonePrefix);
+      tr.name=tr.name.replace(/^mixamorig\d*:?/, bonePrefix);
+      if(boneNames.has(tr.name.split('.')[0])) matched++;
       if(hipsRestY && /Hips\.position$/.test(tr.name)){
-        const v=tr.values, ratio = v[1] ? hipsRestY/v[1] : 1;
-        for(let i=0;i<v.length;i+=3){ v[i]*=ratio; v[i+1]*=ratio; v[i+2]*=ratio; }
+        // X/Z locked to first frame (never walks off podium), Y scaled to rest height
+        const v=tr.values, yScale=v[1]? hipsRestY/v[1] : 1, x0=v[0], z0=v[2];
+        for(let i=0;i<v.length;i+=3){ v[i]=x0; v[i+1]*=yScale; v[i+2]=z0; }
       }
     }
+    if(!matched) console.warn('remapClip: 0 tracks matched for', clip.name);
     return clip;
   };
-  gltfLoader.load('idle.glb', (a)=>{
-    mixer = new THREE.AnimationMixer(mixamoPlayer);
-    // capture the GLB bind pose (true upright stance) BEFORE any mixer update;
-    // it becomes the base of the procedural idle (the idle.glb clip is a crouched
-    // sports-ready stance, not usable for a confident demo idle)
-    bindQ=new Map();
-    mixamoPlayer.traverse(o=>{ if(o.isBone){ bindQ.set(o,{q:o.quaternion.clone(),p:o.position.clone()}); } });
-    idleAction = mixer.clipAction(remapClip(a.animations[0]));   // kept for reference, never played
-    gltfLoader.load('kick.glb', (k)=>{
-      const clip = remapClip(k.animations[0]);
-      for(const tr of clip.tracks){
-        if(/Hips\.position$/.test(tr.name)){
-          const v=tr.values, x0=v[0], z0=v[2];
-          for(let i=0;i<v.length;i+=3){ v[i]=x0; v[i+2]=z0; }
-        }
+
+  playAction=function(nextAction, loopOnce=false, fadeSec=0.28){
+    if(!nextAction || nextAction===currentAction) return;
+    nextAction.reset();
+    nextAction.setLoop(loopOnce?THREE.LoopOnce:THREE.LoopRepeat, loopOnce?1:Infinity);
+    nextAction.clampWhenFinished=loopOnce;
+    nextAction.enabled=true;
+    nextAction.setEffectiveTimeScale(1);
+    nextAction.setEffectiveWeight(1);
+    nextAction.play();
+    if(currentAction) currentAction.crossFadeTo(nextAction, fadeSec, false);
+    currentAction=nextAction;
+  }
+
+  ballRest=function(){
+    if(B.RightFoot){ B.RightFoot.getWorldPosition(footPos);
+      ball.position.set(footPos.x+0.06, podiumTopY+ballR, footPos.z+0.28); }
+    else ball.position.set(-.37, podiumTopY+ballR, .50);
+    ball.rotation.set(0,0,0); ballVel.set(0,0,0); ballFlying=false;
+  }
+
+  updateBall=function(dt){
+    if(currentAction!==kickAction && currentAction!==passAction && !ballFlying && B.RightFoot){
+      // idle/wave: ball rests neatly beside the right foot
+      ballRest();
+    }
+    if(!ballFlying && (currentAction===kickAction || currentAction===passAction) && B.RightFoot){
+      B.RightFoot.getWorldPosition(footPos);
+      if(footPos.distanceTo(ball.position)<0.22){
+        ballFlying=true; ballT=0; ballVel.set(0.30, 1.7, 4.2); // lofted forward drive
       }
-      kickDur = clip.duration;
-      kickAction = mixer.clipAction(clip);
-      kickAction.setLoop(THREE.LoopOnce,1); kickAction.clampWhenFinished=true;
-      // exact grounding: bind pose + posture corrections, then sole-to-turf offset
-      if(window.__posture) window.__posture();
-      if(window.__groundSetup) window.__groundSetup();
-      mixer.addEventListener('finished', (e)=>{
-        if(e.action===kickAction){ kickAction.fadeOut(.3); }
+    }
+    if(ballFlying){
+      ballT+=dt; ballVel.y-=9.8*dt*0.45;
+      ball.position.addScaledVector(ballVel,dt);
+      ball.rotation.x-=8*dt;
+      if(ballT>1.8 || ball.position.y<podiumTopY+ballR*0.4) ballFlying=false;
+    }
+    ballShadow.position.set(ball.position.x,.807,ball.position.z);
+    ballShadow.material.opacity=Math.max(.15,1-(ball.position.y-(podiumTopY+ballR))*1.2);
+    if(B.LeftFoot && footShL){
+      B.LeftFoot.getWorldPosition(footPos); footShL.position.set(footPos.x,.806,footPos.z);
+      B.RightFoot.getWorldPosition(footPos); footShR.position.set(footPos.x,.806,footPos.z);
+    }
+  }
+
+  mixer = new THREE.AnimationMixer(mixamoPlayer);
+  gltfLoader.load('happy_idle.glb', (a)=>{
+    idleAction = mixer.clipAction(remapClip(a.animations[0]));
+    gltfLoader.load('waving.glb', (w)=>{
+      waveAction = mixer.clipAction(remapClip(w.animations[0]));
+      gltfLoader.load('soccer_pass.glb', (p)=>{
+        passAction = mixer.clipAction(remapClip(p.animations[0]));
+        gltfLoader.load('kick.glb', (k)=>{
+          kickAction = mixer.clipAction(remapClip(k.animations[0]));
+          kickDur = kickAction.getClip().duration;
+          // exact grounding: settle idle one tick, then soles -> turf with zero gap
+          playAction(idleAction,false,0.001);
+          mixer.update(0.01);
+          mixamoPlayer.updateMatrixWorld(true);
+          let shoesObj=null; mixamoPlayer.traverse(o=>{ if(o.isMesh&&o.name===CHAR.shoes) shoesObj=o; });
+          if(shoesObj && shoesObj.getVertexPosition){
+            let minY=Infinity; const v=new THREE.Vector3(); const n=shoesObj.geometry.attributes.position.count;
+            for(let i=0;i<n;i+=2){ shoesObj.getVertexPosition(i,v); v.applyMatrix4(shoesObj.matrixWorld); if(v.y<minY)minY=v.y; }
+            mixamoPlayer.position.y += (podiumTopY-minY);
+          }
+          ballRest();
+          mixer.addEventListener('finished', ()=> playAction(idleAction,false,0.3));
+          window.__ready=true;
+        });
       });
     });
   });
 });
+
 
 /* rebuild kit textures on any change and rebind materials */
 function rebuildKit(){
@@ -898,69 +869,26 @@ function animate(){
   const dt = clock.getDelta();
   const t = clock.elapsedTime;
   if(mixer) mixer.update(dt);
-  if(waveT>=0){ waveT+=dt; if(waveT>=2.4){ waveT=-1; waveW=0; } else waveW=Math.sin(Math.PI*waveT/2.4); }
-  else waveW=0;
-  juggleW += ((juggleOn?1:0)-juggleW)*Math.min(1,dt*4);
-  if(Math.abs(juggleW)<0.002) juggleW=0;
-  if(juggleW>0.002) jugCycles += dt*1.15;
-  if(window.__posture) window.__posture();
-  // ball flight starts at the actual foot-impact frame of the kick clip
-  if(ballPending && kickAction && kickAction.isRunning() && kickAction.time >= .76){ kickStart = t - .5; ballPending = false; }
-  // breathing idle: subtle torso scale, arm sway, weight shift
+  if(mixer) updateBall(dt);
+  // breathing idle for the fallback blocky player (hidden when Shannon is active)
   const br = Math.sin(t*1.6);
   torso.scale.y = 1 + br*.006;
   player.position.y = .875 + Math.sin(t*1.1)*.004;
   player.rotation.y = Math.sin(t*.35)*.05;
   arms.L.rotation.x = Math.sin(t*1.2)*.05 + br*.02;
   arms.R.rotation.x = Math.sin(t*1.2+1)*.05 - br*.02;
-  // EA kit-select idle: weight shift + sway; kick only on demand
   player.position.x = Math.sin(t*.5)*.018;
   player.rotation.z = Math.sin(t*.5)*.014;
   torso.rotation.y = Math.sin(t*.4)*.04;
   softBeams.forEach(b=>{ b.m.material.uniforms.uOp.value = b.op*(0.85+0.15*Math.sin(t*.6+b.ph*7)); });
-  renderKick(t);
   controls.update();
   renderer.render(scene, camera);
 }
-let kickStart = -10;
-function renderKick(t){
-  if(juggleW>0.05) return;
-  const k = t - kickStart;
-  if(k < 0 || k > 1.4){ legs.R.rotation.x = 0; legs.L.rotation.x = 0; ball.position.set(-.37,.91,.50); ball.rotation.set(0,0,0); ballShadow.position.set(-.37,.807,.50); ballShadow.material.opacity=1; return; }
-  // wind up (0-.35), strike (.35-.55), follow through (.55-1.4)
-  let a;
-  if(k < .35) a = -.55 * (k/.35);
-  else if(k < .55) a = -.55 + 1.35*((k-.35)/.2);
-  else a = .8 - .8*((k-.55)/.85);
-  legs.R.rotation.x = a;
-  legs.L.rotation.x = -a*.15;
-  if(k >= .5 && k < 1.1){
-    const p = (k-.5)/.6;
-    ball.position.x = -.37 + p*.25;
-    ball.position.z = .50 + p*2.4;
-    ball.position.y = .91 + Math.sin(p*Math.PI)*.55;
-    ball.rotation.x -= .25;
-  }
-  ballShadow.position.set(ball.position.x, .807, ball.position.z);
-  ballShadow.material.opacity = Math.max(.15, 1 - (ball.position.y-.91)*1.2);
-}
-let ballPending=false;
-document.getElementById('waveBtn').onclick = ()=>{ if(waveT<0 && juggleW<0.3) waveT=0; };
-document.getElementById('juggleBtn').onclick = ()=>{
-  juggleOn=!juggleOn;
-  document.getElementById('juggleBtn').classList.toggle('on',juggleOn);
-  if(juggleOn){ waveT=-1; ballPending=false; }
-};
-document.getElementById('kickBtn').onclick = ()=>{
-  if(kickAction && mixer){
-    if(!kickAction.isRunning()){
-      ballPending = true;
-      kickAction.reset().fadeIn(.2).play();
-    }
-  } else {
-    kickStart = clock.getElapsedTime();
-  }
-};
+document.getElementById('waveBtn').onclick = ()=>{ if(waveAction) playAction(waveAction,true); };
+document.getElementById('juggleBtn').onclick = ()=>{ if(passAction) playAction(passAction,true); };
+document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kickAction,true); };
+
+
 
 /* ================= Camera presets ================= */
 const CAMS = {
@@ -1111,75 +1039,34 @@ if(SHOT && !SHOTCAM){
   camera.position.set(0,1.62*k,5.0*k); camera.lookAt(0,1.5,0); controls.update();
 }
 if(SHOT){
-  document.getElementById('loader').style.display='none';
-  document.body.classList.remove('loading');
-  document.getElementById('hint').style.display='none';
-}
-const boot = setInterval(()=>{
-  prog = Math.min(100, prog + 8 + Math.random()*10);
-  barEl.style.width = prog + '%';
-  if(prog >= 100){
-    clearInterval(boot);
-    document.getElementById('loader').classList.add('hide');
-    document.body.classList.remove('loading');
-    const hint = document.getElementById('hint'); hint.style.opacity = 1;
-    setTimeout(()=>hint.style.display='none', 3400);
-  }
-}, SHOT? 1e9 : 120);
-setTimeout(()=>{ if(document.body.classList.contains('loading')) document.getElementById('liteSuggest').style.display='block'; }, 8000);
-// auto-lite for weak devices
-if((navigator.hardwareConcurrency||8) <= 2 || /Android 4|iPhone OS [89]_/.test(navigator.userAgent)){
-  setLite(true); document.getElementById('loader').classList.add('hide'); document.body.classList.remove('loading');
-}
-const _qn=(location.search.match(/name=([^&]+)/)||[])[1]; if(_qn) state.name=decodeURIComponent(_qn);
-const _qnum=(location.search.match(/num=(\d+)/)||[])[1]; if(_qnum) state.num=_qnum;
-const _qk=(location.search.match(/kit=(\d)/)||[])[1]; if(_qk){ state.kit=Math.min(KITS.length-1,parseInt(_qk)); rebuildKit(); }
-refreshInfo(); drawThumb();
-if(SHOT){
-  await new Promise(r=>{ const w=setInterval(()=>{ if(mixamoPlayer&&mixer){clearInterval(w);r()} },200); setTimeout(()=>{clearInterval(w);r()},60000); });
-  await new Promise(r=>{ const w=setInterval(()=>{ if(kickAction){clearInterval(w);r()} },200); setTimeout(()=>{clearInterval(w);r()},60000); });
+  await new Promise(r=>{ const w=setInterval(()=>{ if(window.__ready){clearInterval(w);r()} },200); setTimeout(()=>{clearInterval(w);r()},60000); });
   const KT=(location.search.match(/t=([\d.]+)/)||[])[1];
-  if(location.search.includes('kick=1') && kickAction){
-    window.__kickHold=1;
-    idleAction.stop(); kickAction.reset().play(); kickAction.paused=true;
-    const kt=parseFloat(KT||'0.5'); kickAction.time=kt; mixer.update(0);
-    kickStart = kt - .5; renderKick(kt);
-  } else if(location.search.includes('record=1') && kickAction){
-    let _rf=null,_lf=null; mixamoPlayer.traverse(o=>{ if(o.isBone&&/RightFoot$/.test(o.name))_rf=o; if(o.isBone&&/LeftFoot$/.test(o.name))_lf=o; });
-    window.__kickHold=1;
-    window.__footlog=[]; const _bp=new THREE.Vector3(.42,.91,.3);
-    const N=16, total=kickDur+0.6, dt=total/N;
-    const grid=document.createElement('canvas'); grid.width=1920; grid.height=1200;
+  const st=(location.search.match(/state=(\w+)/)||[])[1] || 'idle';
+  const act = st==='wave'?waveAction : st==='pass'?passAction : st==='kick'?kickAction : idleAction;
+  const rec=(location.search.match(/rec=(\w+)/)||[])[1];
+  if(rec){
+    // deterministic recorder: fixed 1/30 steps, no wall-clock dependence
+    const rAct = rec==='wave'?waveAction : rec==='pass'?passAction : rec==='kick'?kickAction : idleAction;
+    const N=45, grid=document.createElement("canvas"); grid.width=1920; grid.height=3600;
     const gx=grid.getContext('2d');
-    idleAction.stop(); kickAction.reset().play(); kickAction.paused=true;
-    kickStart=0;
-    for(let i=0;i<N;i++){
-      const at=i*dt;
-      kickAction.time=Math.min(at,kickDur-0.001); mixer.update(0);
-      renderKick(at-.26);
+    playAction(rAct, rec!=='idle', 0.05);
+    for(let f=0; f<N; f++){
+      mixer.update(1/30);
+      updateBall(1/30);
       renderer.render(scene,camera);
-      if(_rf&&_lf){ const a=new THREE.Vector3(),b=new THREE.Vector3(); _rf.getWorldPosition(a); _lf.getWorldPosition(b); window.__footlog.push(at.toFixed(2)+' rf('+a.x.toFixed(2)+','+a.y.toFixed(2)+','+a.z.toFixed(2)+') lf('+b.x.toFixed(2)+','+b.y.toFixed(2)+','+b.z.toFixed(2)+')'); }
-      gx.drawImage(renderer.domElement,(i%4)*480,Math.floor(i/4)*300,480,300);
-    }
-    window.__grid=grid;
-    const fl=document.createElement('div'); fl.id='footlog'; fl.textContent=window.__footlog.join(' | '); document.body.appendChild(fl);
-  } else if((location.search.match(/record=(\w+)/)||[])[1]==='juggle'){
-    const N=16, grid=document.createElement('canvas'); grid.width=1920; grid.height=1200;
-    const gx=grid.getContext('2d');
-    idleAction.stop();
-    for(let i=0;i<N;i++){
-      window.__setJug(i/N*2, 1);
-      mixer.update(0);
-      if(window.__posture) window.__posture();
-      renderer.render(scene,camera);
-      gx.drawImage(renderer.domElement,(i%4)*480,Math.floor(i/4)*300,480,300);
+      gx.drawImage(renderer.domElement,(f%4)*480,Math.floor(f/4)*300,480,300);
     }
     window.__grid=grid;
   } else {
-    if(location.search.includes('wave=1')) window.__setWave(1);
-    if(location.search.includes('juggle=1')) window.__setJug(parseFloat((location.search.match(/jt=([\d.]+)/)||[])[1]||'0.5'),1);
-    if(mixer) mixer.update(parseFloat(KT||'0.5'));
-    if(window.__posture) window.__posture();
+    if(act && act!==idleAction){
+      mixer.stopAllAction();
+      act.reset(); act.setLoop(THREE.LoopOnce,1); act.clampWhenFinished=true;
+      act.setEffectiveWeight(1); act.play();
+      act.paused=true; act.time=parseFloat(KT||'0.5'); mixer.update(0); updateBall(0);
+      currentAction=act;
+    } else {
+      mixer.update(parseFloat(KT||'0.5')); updateBall(0);
+    }
   }
   if(false){ const dbg=[]; mixamoPlayer.updateMatrixWorld(true);
     dbg.push('PREF='+bonePrefix);
