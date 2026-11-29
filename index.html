@@ -6,6 +6,14 @@
 <script>window.__errtrap=1;addEventListener("error",function(e){document.title="ERR:"+e.message});</script>
 <title>النادي الأحمر — قاعة الأساطير 3D</title>
 <meta name="description" content="ستور افتراضي 3D: التيشيرتات الأسطورية على اللاعب — اطلب بضغطة واتساب.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="النادي الأحمر • المتجر الافتراضي 3D">
+<meta property="og:description" content="قمصان الأساطير على لاعب 3D حقيقي. نموذج عرض بهوية عامة.">
+<meta property="og:image" content="https://abdelerhman12a.github.io/red-club-3d-store/og-preview.jpg">
+<meta property="og:url" content="https://abdelerhman12a.github.io/red-club-3d-store/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#07090F">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23C8102E'/%3E%3Cpath d='M32 12l6 14h15l-12 9 5 15-14-9-14 9 5-15-12-9h15z' fill='%23D4AF37'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
@@ -19,15 +27,40 @@ html,body{height:100%;background:var(--bg);color:var(--txt);font-family:'Tajawal
 body[dir=ltr]{font-family:'Tajawal',system-ui,sans-serif}
 h1,h2,h3,.hfont{font-family:'Cairo',sans-serif}
 #app{position:fixed;inset:0}
+#orderBtn{position:relative;overflow:hidden}
+#orderBtn::after{content:'';position:absolute;inset:0;transform:translateX(-120%) skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.26),transparent);animation:ctaSheen 5.2s ease-in-out infinite;pointer-events:none}
+@keyframes ctaSheen{0%,78%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(140%) skewX(-20deg)}}
+.confetti{position:fixed;top:-12px;width:7px;height:14px;z-index:60;pointer-events:none;border-radius:1px}
+#sumLine{font:600 11px Cairo,Arial;color:#B8B8C0;text-align:center;margin:2px 0 6px;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#specLine{font:600 10.5px Cairo,Arial;white-space:nowrap;color:rgba(255,255,255,.62);margin-top:2px;text-align:center}
+@media (min-width:1280px){
+  .pill,.act,.legendChip,.sw,.size{transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .18s,background .18s}
+  .pill:hover,.act:hover,.legendChip:hover,.sw:hover,.size:hover{transform:translateY(-2px);border-color:rgba(212,175,55,.65)}
+  #orderBtn:hover{filter:brightness(1.08);box-shadow:0 10px 28px rgba(200,16,46,.45)}
+  #legendName{font-size:clamp(28px,2.2vw,38px)}
+  #specLine{font-size:14px}
+  #dock{max-width:640px}
+}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #D4AF37;outline-offset:2px}
+#sumLine,#specLine{color:#C6C8D4}
+@media (prefers-reduced-motion:reduce){#orderBtn::after{animation:none!important}.hud{animation:none!important}}
+@keyframes hudIn{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+.hud{animation:hudIn .55s ease .45s both}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(circle at 50% 44%,transparent 52%,rgba(4,6,12,.62) 100%)}
 canvas{display:block}
 /* ---------- Loader ---------- */
 #loader{position:fixed;inset:0;background:radial-gradient(60% 60% at 50% 42%,#22101a 0%,var(--bg) 70%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:50;transition:opacity .3s}
-#loader.hide{opacity:0;pointer-events:none}
+#loader.hide{opacity:0;pointer-events:none;transform:scale(1.03)}
+#loader{transition:opacity .45s ease,transform .55s cubic-bezier(.22,1,.36,1)}
+#loader .logo{animation:markPulse 2s ease-in-out infinite}
+@keyframes markPulse{0%,100%{filter:drop-shadow(0 0 8px rgba(212,175,55,.25));transform:scale(1)}50%{filter:drop-shadow(0 0 18px rgba(200,16,46,.55));transform:scale(1.03)}}
+#loader .tag{font-size:12px;color:#C6C8D4;letter-spacing:.04em}
+@media (prefers-reduced-motion:reduce){#loader .logo{animation:none}}
 #loader .logo{font-family:'Cairo';font-weight:900;font-size:26px;color:var(--red);text-shadow:0 0 30px rgba(200,16,46,.5)}
 #loader .sub{color:var(--txt2);font-size:14px}
 #bar{width:min(240px,70vw);height:4px;background:#262630;border-radius:99px;overflow:hidden}
-#bar i{display:block;height:100%;width:0%;background:var(--red);border-radius:99px;transition:width .2s}
+#bar i{display:block;height:100%;width:0%;background:var(--red);border-radius:99px;transition:width .35s cubic-bezier(.22,1,.36,1);box-shadow:0 0 10px rgba(212,175,55,.65)}
 #liteSuggest{display:none;color:var(--txt2);font-size:13px}
 #liteSuggest button{color:var(--gold);background:none;border:1px solid var(--gold);border-radius:8px;padding:4px 10px;margin-inline-start:8px;font-family:inherit;cursor:pointer}
 /* ---------- HUD ---------- */
@@ -99,6 +132,9 @@ body.sheetOpen #sheet{transform:translateY(0)}
   font-weight:700;font-size:14px;cursor:pointer;min-width:44px}
 .size.on{background:var(--red);border-color:var(--red)}
 .size.off{opacity:.35;text-decoration:line-through;pointer-events:none}
+.demoNote{font-size:11.5px;color:var(--txt2);margin:14px 0 6px;line-height:1.7;text-align:center}.demoNote small{opacity:.7}
+.clubBrief{font-size:12px;color:var(--txt2);margin:6px 0 10px}.clubBrief summary{cursor:pointer;color:#D4AF37;font-weight:700}.clubBrief p{margin:8px 0;line-height:1.7}
+#pilotCta{display:inline-block;color:#D4AF37;text-decoration:underline;font-weight:700;cursor:pointer}
 #payNote{font-size:12px;color:var(--txt2);margin-top:14px;line-height:1.7}
 #sheetOrder{width:100%;height:50px;margin-top:12px;border:none;border-radius:13px;background:var(--red);color:#fff;
   font-family:'Cairo';font-weight:900;font-size:16px;cursor:pointer}
@@ -152,7 +188,7 @@ body.lite #liteBadge{display:block}
 #prodPrice{font-size:17px;white-space:nowrap}
 #detailsBtn{padding:8px 10px;font-size:12px}
 #orderBtn{height:46px;border-radius:13px;font-size:15.5px;min-width:0}
-#legendStrip{bottom:calc(env(safe-area-inset-bottom,0px) + 176px);gap:8px}
+#legendStrip{bottom:calc(env(safe-area-inset-bottom,0px) + 198px);gap:8px}
 .legendChip{padding:5px 10px 4px;min-width:62px;border-radius:12px}
 .legendChip .num{font-size:17px}
 #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 190px)}
@@ -162,15 +198,16 @@ body.lite #liteBadge{display:block}
 </style>
 </head>
 <body class="loading" dir="rtl">
-<div id="app"></div>
+<div id="app"></div><div id="vig"></div>
 <div id="loader">
   <div class="logo">النادي الأحمر</div>
+  <div class="tag" data-i18n="tagl">المتجر الافتراضي • تجربة تفاعلية 360°</div>
   <div class="sub" data-i18n="loading">جاري تجهيز الملعب...</div>
   <div id="bar"><i></i></div>
   <div id="liteSuggest"><span data-i18n="slow">النت بطيء؟</span><button id="goLite1" data-i18n="lite">النسخة الخفيفة</button></div>
 </div>
 <div class="hud" id="topbar">
-  <div id="brand">النادي <b>الأحمر</b> • متجر 3D تفاعلي</div>
+  <div id="brand">النادي <b>الأحمر</b> • المتجر الافتراضي</div>
   <button id="langBtn">EN</button>
 </div>
 <div class="hud" id="presets">
@@ -182,12 +219,13 @@ body.lite #liteBadge{display:block}
   <span id="seasonBadge"></span>
   <div id="legendName"></div>
   <div id="legendBio"></div>
+  <div id="specLine" data-i18n="spec">خامة Match-Fit • طباعة حرارية</div>
 </div>
 <div class="hud" id="tools">
   <button class="act" id="waveBtn" data-i18n="actWave">تحية 👋</button>
   <button class="act" id="juggleBtn" data-i18n="actPass">تمريرة ⚽</button>
   <button class="act" id="kickBtn" data-i18n="actShot">شوطة 🥅</button>
-  <div id="miniTools"><button class="tool" id="shotBtn" title="لقطة">📸</button><button class="tool" id="liteBtn" title="نسخة خفيفة">🍃</button></div>
+  <div id="miniTools"><button class="tool" id="shotBtn" title="لقطة" aria-label="حفظ لقطة للقميص">📸</button><button class="tool" id="liteBtn" title="نسخة خفيفة" aria-label="التبديل إلى النسخة الخفيفة">🍃</button></div>
 </div>
 <div id="hint">👆↔️</div>
 <div class="hud" id="legendStrip"></div>
@@ -198,6 +236,7 @@ body.lite #liteBadge{display:block}
       <input id="custName" maxlength="12" data-i18n-ph="namePh" placeholder="اسمك على الضهر">
       <input id="custNum" maxlength="2" inputmode="numeric" placeholder="00">
     </div>
+    <div id="sumLine"></div>
     <div id="dockBuy">
       <canvas id="prodThumb" width="92" height="92"></canvas>
       <div id="prodMeta"><div id="prodName"></div><div id="prodPrice"></div></div>
@@ -214,6 +253,8 @@ body.lite #liteBadge{display:block}
   <div id="sheetBio"></div>
   <div id="payNote" data-i18n="pay"></div>
   <button id="sheetOrder"><span data-i18n="order">اطلب عبر واتساب</span></button>
+  <p class="demoNote" data-i18n="demo">نموذج عرض تفاعلي بهوية عامة (RED CLUB) — جاهز للتخصيص الرسمي بشعار وهوية النادي.</p>
+  <details class="clubBrief"><summary data-i18n="clubs">لإدارات الأندية</summary><p data-i18n="brief">يعمل من المتصفح بدون تطبيق • تخصيص الهوية من ملف واحد • قابل للربط مع الدفع والمخزون.</p><a id="pilotCta" target="_blank" rel="noopener" data-i18n="pilot">اطلب نسخة تجريبية بهوية ناديك ↗</a></details>
 </div>
 <div id="toast"></div>
 <div id="liteBadge"><span data-i18n="liteOn">النسخة الخفيفة شغالة</span> · <button id="goFull" data-i18n="full">جرّب الكاملة</button></div>
@@ -248,14 +289,14 @@ const KITS = [
 const SIZES = ['S','M','L','XL'];
 const WA_NUMBER = '2010XXXXXXXX'; // ← رقم واتساب المتجر يتحط هنا
 const I18N = {
- ar:{loading:'جاري تجهيز الملعب...',slow:'النت بطيء؟',lite:'النسخة الخفيفة',details:'التفاصيل',order:'اطلب عبر واتساب',
+ ar:{clubs:'لإدارات الأندية',brief:'يعمل من المتصفح بدون تطبيق • تخصيص الهوية من ملف واحد • قابل للربط مع الدفع والمخزون.',tagl:'المتجر الافتراضي • تجربة تفاعلية 360°',spec:'خامة Match-Fit • طباعة حرارية',goal:'جووول! ⚽ تسديدة أسطورية',pilot:'اطلب نسخة تجريبية بهوية ناديك ↗',demo:'نموذج عرض تفاعلي بهوية عامة (RED CLUB) — جاهز للتخصيص الرسمي بشعار وهوية النادي.',loading:'جاري تجهيز الملعب...',slow:'النت بطيء؟',lite:'النسخة الخفيفة',details:'التفاصيل',order:'اطلب عبر واتساب',
      camFront:'الواجهة',camFabric:'القماش',camBack:'الضهر 180°',actWave:'تحية 👋',actPass:'تمريرة ⚽',actShot:'شوطة 🥅',color:'اللون',custom:'طباعة الاسم والرقم',namePh:'اسمك على الضهر',
-     size:'المقاس',pay:'الدفع عند الاستلام أو إنستاباي أو فودافون كاش — التأكيد على واتساب. استرجاع خلال 14 يوم.',
+     size:'المقاس',pay:'تفاصيل الدفع والتسليم تتأكد معاك على واتساب بعد الطلب.',
      liteOn:'النسخة الخفيفة شغالة',full:'جرّب الكاملة',shirt:'تيشيرت',season:'موسم',egp:'جنيه',waOpened:'تم فتح واتساب — كمّل طلبك هناك',
      saved:'اتحفظت اللقطة في التنزيلات'},
- en:{loading:'Preparing the stadium...',slow:'Slow connection?',lite:'Lite mode',details:'Details',order:'Order on WhatsApp',
+ en:{clubs:'For club teams',brief:'Runs in the browser, no app needed. Identity customised from a single file. Can connect to payments and inventory.',tagl:'Virtual Flagship • 360° Interactive Experience',spec:'Match-Fit Fabric • Heat-Pressed Print',goal:'GOAL! Iconic Strike',pilot:'Request a Club-Branded Pilot ↗',demo:'Interactive demo with generic branding (RED CLUB), ready for official club identity.',loading:'Preparing the stadium...',slow:'Slow connection?',lite:'Lite mode',details:'Details',order:'Order on WhatsApp',
      camFront:'Front',camFabric:'Fabric',camBack:'Back 180°',actWave:'Wave 👋',actPass:'Pass ⚽',actShot:'Shot 🥅',color:'Color',custom:'Custom name & number',namePh:'Your name on back',
-     size:'Size',pay:'Cash on delivery, InstaPay or Vodafone Cash — confirmed on WhatsApp. 14-day returns.',
+     size:'Size',pay:'Payment and delivery details are confirmed with you on WhatsApp after you order.',
      liteOn:'Lite mode is on',full:'Try full 3D',shirt:'Shirt',season:'Season',egp:'EGP',waOpened:'WhatsApp opened — finish your order there',
      saved:'Screenshot saved to downloads'}
 };
@@ -274,12 +315,15 @@ const app = document.getElementById('app');
   });
 })();
 const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const _reduceMotionSway=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const _coarse=matchMedia('(pointer: coarse)').matches, _weak=(navigator.hardwareConcurrency||4)<=4;
+renderer.setPixelRatio(Math.min(devicePixelRatio, _coarse?(_weak?1.25:1.6):2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = false;
+renderer.domElement.addEventListener('webglcontextlost',e=>e.preventDefault());
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -304,9 +348,11 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), .04).texture;
 scene.environmentIntensity = .55;
 
 /* 3-point broadcast rig */
-const key = new THREE.DirectionalLight('#F4F8FF', 1.75); key.position.set(3.2, 4.8, 3.4); scene.add(key);
+const key = new THREE.DirectionalLight('#F4F8FF', 1.75); key.position.set(3.2, 4.8, 3.4); key.castShadow=true; key.shadow.mapSize.set(_coarse?512:1024,_coarse?512:1024); key.shadow.bias=-.0004; key.shadow.radius=3.5; key.target.position.set(0,1,0); scene.add(key.target); Object.assign(key.shadow.camera,{left:-2,right:2,top:2.6,bottom:-1,near:1,far:14}); key.shadow.camera.updateProjectionMatrix(); scene.add(key);
 const rimL = new THREE.DirectionalLight('#CFE4FF', 2.8); rimL.position.set(-2.4, 3.6, -2.8); scene.add(rimL);
 const rimR = new THREE.DirectionalLight('#C8102E', 1.2); rimR.position.set(2.4, 2.2, -2.6); scene.add(rimR);
+const warmFill = new THREE.PointLight('#ffd6be', .35, 6, 2); warmFill.position.set(0, .4+.8, 2.2); scene.add(warmFill);
+let keyPulse=0; const KEY_BASE=1.75;
 const bounce = new THREE.PointLight('#C8102E', 2, 7, 2); bounce.position.set(0, .25, 1.4); scene.add(bounce);
 const amb = new THREE.AmbientLight('#3A3F52', .32); scene.add(amb);
 if(location.search.includes('flat=1')){ amb.intensity = 6; renderer.toneMapping = THREE.NoToneMapping; }
@@ -479,7 +525,7 @@ function makeBallBump(){
   }}
   return new THREE.CanvasTexture(c);
 }
-ball.position.set(-.37, .91, .50); scene.add(ball);
+ball.castShadow=true; ball.position.set(-.37, .91, .50); scene.add(ball);
 
 /* ================= Podium + floor + tunnel ================= */
 const podium = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.15,.12,48),
@@ -546,8 +592,8 @@ mirrorDim.rotation.x = -Math.PI/2; mirrorDim.position.y = .006; scene.add(mirror
   x.fillStyle=vg; x.fillRect(0,0,512,512);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
   const podiumTop = new THREE.Mesh(new THREE.CircleGeometry(1.02,48),
-    new THREE.MeshPhysicalMaterial({map:t, color:'#FFFFFF', roughness:.85, metalness:0, envMapIntensity:.15}));
-  podiumTop.rotation.x = -Math.PI/2; podiumTop.position.y = .8015; scene.add(podiumTop);
+    new THREE.MeshPhysicalMaterial({map:t, color:'#FFFFFF', roughness:.6, metalness:.08, envMapIntensity:.4}));
+  podiumTop.receiveShadow=true; podiumTop.rotation.x = -Math.PI/2; podiumTop.position.y = .8015; scene.add(podiumTop);
 })();
 
 // distant stands silhouette + LED ribbon + floodlight halos
@@ -611,10 +657,23 @@ function drawShannonKit(){
   const dk=(kit.id==='home')?'#7A0719':new THREE.Color(base).multiplyScalar(.72).getStyle();
   const g=x.createLinearGradient(0,0,0,1024); g.addColorStop(0,base); g.addColorStop(1,dk);
   x.fillStyle=g; x.fillRect(0,0,1024,1024);
-  x.globalAlpha=.08; x.fillStyle='#000';
-  for(let i=0;i<1024;i+=52) x.fillRect(i,0,26,1024);
-  x.globalAlpha=.06; x.fillStyle='#FFF';
-  for(let i=26;i<1024;i+=52) x.fillRect(i,0,4,1024);
+  const era=state.legend|0; // 0=2008 classic stripes, 1=2013 sublimated diagonal, 2=2020 modern tonal
+  if(era===0){
+    x.globalAlpha=.08; x.fillStyle='#000';
+    for(let i=0;i<1024;i+=52) x.fillRect(i,0,26,1024);
+    x.globalAlpha=.06; x.fillStyle='#FFF';
+    for(let i=26;i<1024;i+=52) x.fillRect(i,0,4,1024);
+  } else if(era===1){
+    x.save(); x.globalAlpha=.10; x.fillStyle='#000'; x.translate(512,512); x.rotate(-Math.PI/5);
+    for(let i=-1200;i<1200;i+=90) x.fillRect(i,-1400,38,2800);
+    x.globalAlpha=.07; x.fillStyle='#D4AF37'; for(let i=-1200+38;i<1200;i+=90) x.fillRect(i,-1400,3,2800); x.restore();
+    const gh=x.createLinearGradient(0,0,0,1024); gh.addColorStop(0,'rgba(0,0,0,0)'); gh.addColorStop(1,'rgba(40,0,8,.38)'); x.globalAlpha=1; x.fillStyle=gh; x.fillRect(0,0,1024,1024);
+  } else {
+    x.globalAlpha=.07; x.fillStyle='#FFF';
+    for(let yy=0;yy<1024;yy+=14) for(let xx=(yy/14%2)*7;xx<1024;xx+=14){ x.fillRect(xx,yy,2,2); }
+    x.globalAlpha=.10; x.fillStyle='#000'; for(let i=0;i<1024;i+=128) x.fillRect(i,0,3,1024);
+  }
+  x.globalAlpha=.04; x.fillStyle='#000'; for(let y=0;y<1024;y+=4) x.fillRect(0,y,1024,1);
   x.globalAlpha=1;
   // sleeve cuff bands (narrow ends of the two sleeve UV islands, verified on UV map)
   const cuffC=(kit.id==='obs'||kit.id==='home') ? '#D4AF37' : (kit.id==='away' ? '#A80C24' : '#FFFFFF');
@@ -626,9 +685,10 @@ function drawShannonKit(){
   // V-neck collar: white band with gold pinline
   x.lineCap='round';
   x.strokeStyle=(CHAR===CHARS.shannon && KITS[state.kit].id==='obs') ? '#D4AF37' : '#FFFFFF'; x.lineWidth=20;
-  x.beginPath(); x.moveTo(128,200); x.lineTo(172,250); x.lineTo(216,200); x.stroke();
+  if(era===1){ x.beginPath(); x.arc(172,208,40,.1*Math.PI,.9*Math.PI); x.stroke(); x.strokeStyle='#D4AF37'; x.lineWidth=4; x.beginPath(); x.arc(172,208,50,.12*Math.PI,.88*Math.PI); x.stroke(); }
+  else { x.beginPath(); x.moveTo(128,200); x.lineTo(172,250); x.lineTo(216,200); x.stroke();
   x.strokeStyle='#D4AF37'; x.lineWidth=4;
-  x.beginPath(); x.moveTo(124,211); x.lineTo(172,263); x.lineTo(220,211); x.stroke();
+  x.beginPath(); x.moveTo(124,211); x.lineTo(172,263); x.lineTo(220,211); x.stroke(); }
   // crest + star on the left chest (his left)
   x.save(); x.translate(231,258); x.scale(.55,.55);
   x.beginPath(); x.moveTo(-26,-28); x.lineTo(26,-28); x.lineTo(26,4); x.quadraticCurveTo(26,30,0,40); x.quadraticCurveTo(-26,30,-26,4); x.closePath();
@@ -643,7 +703,7 @@ function drawShannonKit(){
   // back name + number (name band of the back island is x-mirrored in UV space, number band is not)
   x.fillStyle=tx;
   if(nm){ x.font='900 30px Cairo, Arial'; x.fillText(nm, 569, 782); }
-  x.font='900 135px Cairo, Arial'; x.fillText(num, 569, 912);
+  x.save(); x.font='900 135px Cairo, Arial'; x.lineJoin='round'; x.shadowColor='rgba(0,0,0,.4)'; x.shadowBlur=4; x.shadowOffsetY=3; x.lineWidth=7; x.strokeStyle='#D4AF37'; x.strokeText(num,569,912); x.shadowColor='transparent'; x.fillStyle=tx; x.fillText(num,569,912); x.restore();
   const t=new THREE.CanvasTexture(c);
   t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; t.flipY=false;
   // dual-zone roughness: cloth .90, prints .32
@@ -660,9 +720,17 @@ function drawShannonKit(){
   rx.lineWidth=12; rx.lineCap='round';
   rx.beginPath(); rx.moveTo(128,200); rx.lineTo(172,250); rx.lineTo(216,200); rx.stroke();
   const rt=new THREE.CanvasTexture(rc); rt.flipY=false;
-  if(topsMat.map) topsMat.map.dispose();
-  if(topsMat.roughnessMap) topsMat.roughnessMap.dispose();
-  topsMat.map=t; topsMat.roughnessMap=rt; topsMat.needsUpdate=true;
+  const _prevMap=topsMat.map;
+  const _apply=()=>{ if(topsMat.map && topsMat.map!==t) topsMat.map.dispose(); if(topsMat.roughnessMap && topsMat.roughnessMap!==rt) topsMat.roughnessMap.dispose(); topsMat.map=t; topsMat.roughnessMap=rt; topsMat.needsUpdate=true; };
+  if(!_prevMap || window.__instantSwap){ _apply(); }
+  else {
+    cancelAnimationFrame(topsMat._swapRaf); if(topsMat._pend){ topsMat._pend(); }
+    topsMat.emissive=new THREE.Color(0xD4AF37); const t0=performance.now(); let done=false;
+    topsMat._pend=()=>{ if(!done){ done=true; _apply(); } topsMat._pend=null; };
+    const step=now=>{ const pp=Math.min((now-t0)/380,1); topsMat.emissiveIntensity=Math.sin(pp*Math.PI)*.4; if(!done && pp>=.45){ done=true; _apply(); }
+      if(pp<1) topsMat._swapRaf=requestAnimationFrame(step); else { topsMat.emissiveIntensity=0; topsMat._pend=null; } };
+    topsMat._swapRaf=requestAnimationFrame(step);
+  }
 }
 
 /* kit tint for the Mixamo player + back name/number patch */
@@ -688,7 +756,7 @@ function makeShortsTexture(kit){
   return t;
 }
 let shortsTex=null;
-function applyKitTint(){
+function applyKitTint(){ keyPulse=1;
   if(!topsMat) return;
   const kit=KITS[state.kit];
   if(CHAR!==CHARS.shannon) topsMat.color.set(kit.c);
@@ -764,7 +832,7 @@ gltfLoader.load(CHAR.file, (g)=>{
   const sc = 1.78/h; mixamoPlayer.scale.setScalar(sc);
   const bb2 = new THREE.Box3().setFromObject(mixamoPlayer);
   mixamoPlayer.position.y = .8 - bb2.min.y;
-  mixamoPlayer.traverse(o=>{
+  mixamoPlayer.traverse(o=>{ if(o.isMesh){ o.castShadow=true; }
     if(o.isMesh){
       o.frustumCulled=false;
       if(o.material){ o.material.envMapIntensity=.35; if(o.material.map) o.material.map.colorSpace=THREE.SRGBColorSpace; }
@@ -781,7 +849,7 @@ gltfLoader.load(CHAR.file, (g)=>{
         : new THREE.MeshStandardMaterial({roughness:.75, metalness:.05}); }
       if(CHAR.socks&&o.name===CHAR.socks){ socksMat=o.material=new THREE.MeshPhysicalMaterial({roughness:.92, metalness:0, sheen:.15, sheenRoughness:.85, sheenColor:new THREE.Color('#dddddd'), envMapIntensity:.3}); }
       if(o.name===CHAR.shoes){ o.material= CHAR===CHARS.shannon
-        ? new THREE.MeshPhysicalMaterial({color:'#14151C', roughness:.28, metalness:.15, clearcoat:.45, clearcoatRoughness:.35, envMapIntensity:.5})
+        ? new THREE.MeshPhysicalMaterial({color:'#14151C', roughness:.22, metalness:.18, clearcoat:.65, clearcoatRoughness:.18, envMapIntensity:1.15})
         : new THREE.MeshStandardMaterial({color:'#F5F5F7', roughness:.6}); }
       if(CHAR===CHARS.shannon && o.name==='Ch38_Body'){
         const om=o.material;
@@ -919,7 +987,8 @@ const clock = new THREE.Clock();
 function animate(){
   if(state.lite) return;
   requestAnimationFrame(animate);
-  const dt = clock.getDelta();
+  if(document.hidden){ clock.getDelta(); return; }
+  const dt = Math.min(clock.getDelta(), .1);
   const t = clock.elapsedTime;
   if(mixer) mixer.update(dt);
   if(mixer) updateBall(dt);
@@ -934,6 +1003,8 @@ function animate(){
   player.rotation.z = Math.sin(t*.5)*.014;
   torso.rotation.y = Math.sin(t*.4)*.04;
   softBeams.forEach(b=>{ b.m.material.uniforms.uOp.value = b.op*(0.85+0.15*Math.sin(t*.6+b.ph*7)); });
+  if(keyPulse>0){ keyPulse=Math.max(0,keyPulse-dt*4); key.intensity=KEY_BASE+.4*Math.sin(keyPulse*Math.PI); } else key.intensity=KEY_BASE;
+  if(!_reduceMotionSway && !controls.autoRotate && !(typeof camAnim!=='undefined' && camAnim)) controls.target.x = Math.sin(t*.45)*.02;
   controls.update();
   renderer.render(scene, camera);
 }
@@ -1019,7 +1090,7 @@ document.getElementById('sheetBack').onclick = ()=>openSheet(false);
 const sizesEl = document.getElementById('sizes');
 SIZES.forEach(s=>{
   const b=document.createElement('button'); b.className='size'+(s===state.size?' on':''); b.textContent=s;
-  b.onclick=()=>{ state.size=s; document.querySelectorAll('.size').forEach(x=>x.classList.toggle('on',x.textContent===s)); };
+  b.setAttribute('aria-pressed',String(s===state.size)); b.onclick=()=>{ state.size=s; document.querySelectorAll('.size').forEach(x=>{ x.classList.toggle('on',x.textContent===s); x.setAttribute('aria-pressed',String(x.textContent===s)); }); };
   sizesEl.appendChild(b);
 });
 const swEl = document.getElementById('swatches');
@@ -1043,6 +1114,35 @@ function order(){
   toast(T('waOpened'));
 }
 document.getElementById('orderBtn').onclick = order;
+const _reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let _lastIn=performance.now(); ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{ _lastIn=performance.now(); controls.autoRotate=false; },{passive:true}));
+setInterval(()=>{ if(!_reduced && !document.hidden && !state.lite && performance.now()-_lastIn>8000 && !controls.autoRotate){ controls.autoRotate=true; controls.autoRotateSpeed=.7; } },1000);
+document.getElementById('kickBtn').addEventListener('click',()=>{
+  setTimeout(()=>{
+    toast(T('goal')); if(_reduced) return;
+    const cols=['#C8102E','#D4AF37','#FFFFFF']; const f0=34; let k=0; if(window.__punch) return; window.__punch=true;
+    const pun=()=>{ k+=1/20; camera.fov=f0-1.8*Math.sin(Math.min(k,1)*Math.PI); camera.updateProjectionMatrix(); if(k<1) requestAnimationFrame(pun); else { camera.fov=f0; camera.updateProjectionMatrix(); window.__punch=false; } }; pun();
+    for(let i=0;i<40;i++){ const d=document.createElement('i'); d.className='confetti'; d.style.left=(Math.random()*100)+'vw'; d.style.background=cols[i%3]; d.style.transform='rotate('+(Math.random()*360)+'deg)'; document.body.appendChild(d);
+      d.animate([{transform:d.style.transform+' translateY(0)',opacity:1},{transform:'rotate('+(Math.random()*720)+'deg) translateY('+(innerHeight*(.6+Math.random()*.5))+'px)',opacity:.9}],{duration:1400+Math.random()*900,easing:'cubic-bezier(.2,.6,.4,1)',delay:Math.random()*250}).onfinish=()=>d.remove(); }
+  },760);
+});
+document.getElementById('pilotCta').href=`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent('مهتم بنسخة تجريبية من المتجر الافتراضي 3D لناديي')}`;
+const buzz=p=>{ try{ if(navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); }catch(e){} };
+(function(){
+  const sum=document.getElementById('sumLine'), nameEl=document.getElementById('custName');
+  const ar=()=>state.lang!=='en';
+  function upd(){
+    const lg=LEGENDS[state.legend], kit=KITS[state.kit];
+    const pn=(state.name||state.num)?`${(state.name||'—').toUpperCase()} #${state.num||'—'}`:(ar()?'بدون طباعة':'No print');
+    const t=ar()?`${lg.nameAr} • ${kit.ar} • مقاس ${state.size} • ${pn}`:`${lg.nameEn} • ${kit.en} • Size ${state.size} • ${pn}`;
+    if(sum.textContent!==t) sum.textContent=t;
+  }
+  setInterval(()=>{ if(!document.hidden) upd(); },300); upd();
+  nameEl.addEventListener('input',()=>{ const v=nameEl.value.replace(/[^\p{L}\s]/gu,''); if(v!==nameEl.value) nameEl.value=v; });
+  document.getElementById('swatches').addEventListener('click',()=>buzz(10));
+  document.getElementById('sizes').addEventListener('click',()=>buzz(10));
+  const ob=document.getElementById('orderBtn'); ob.addEventListener('click',()=>{ buzz([15,25,15]); const sp=ob.querySelectorAll('span')[1]; if(!sp)return; const old=sp.textContent; sp.textContent=ar()?'جاري فتح واتساب... ✓':'Opening WhatsApp... ✓'; setTimeout(()=>{ sp.textContent=old; },1200); });
+})();
 document.getElementById('sheetOrder').onclick = order;
 
 /* ================= screenshot / toast / lite / lang ================= */
@@ -1071,7 +1171,10 @@ document.getElementById('langBtn').onclick = ()=>{
 };
 
 /* ================= boot / resize ================= */
+addEventListener('pageshow',e=>{ if(e.persisted) clock.getDelta(); });
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(topsMat&&topsMat._pend) return; window.__instantSwap=true; try{ rebuildKit(); }catch(e){} window.__instantSwap=false; });
 addEventListener('resize', ()=>{
+  if(document.activeElement && document.activeElement.tagName==='INPUT' && innerWidth<768) return;
   camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
@@ -1115,6 +1218,7 @@ if(!location.search.includes('nolite=1') && ((navigator.hardwareConcurrency||8) 
 }
 const _qn=(location.search.match(/name=([^&]+)/)||[])[1]; if(_qn) state.name=decodeURIComponent(_qn);
 const _qnum=(location.search.match(/num=(\d+)/)||[])[1]; if(_qnum) state.num=_qnum;
+const _ql=(location.search.match(/legend=(\d)/)||[])[1]; if(_ql){ state.legend=Math.min(LEGENDS.length-1,parseInt(_ql)); try{ rebuildKit(); refreshInfo(); }catch(e){} }
 const _qk=(location.search.match(/kit=(\d)/)||[])[1]; if(_qk){ state.kit=Math.min(KITS.length-1,parseInt(_qk)); rebuildKit(); }
 refreshInfo(); drawThumb();
 if(SHOT){
