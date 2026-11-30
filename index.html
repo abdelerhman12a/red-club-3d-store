@@ -220,6 +220,37 @@ body.lite #liteBadge{display:block}
   #kitRow .kc .plus{height:136px}
 }
 .vside{display:none!important}
+
+/* ---------- phone layout: big player, compact customizer, kit strip above it ---------- */
+@media (max-width:767px){
+  #productBar{display:flex;flex-direction:column;gap:6px;padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 8px);
+    background:linear-gradient(180deg,transparent,rgba(9,12,18,.92) 22%)}
+  #kitRow{order:-1;display:flex;gap:8px;margin:0;width:100%}
+  #kitRow .kc{flex:1 1 0;width:auto;min-width:0;padding:6px 4px 0}
+  #kitRow .kc img{height:64px}
+  #kitRow .kc .plus{height:64px;font-size:20px}
+  #kitRow .kc span{font-size:10.5px;padding:4px 2px}
+  /* title block moves to the top-left on the phone so it never crosses the player */
+  #legendInfo{top:86px;inset-inline:auto;inset-inline-start:16px;text-align:start;max-width:190px}
+  #legendName{font-size:30px;line-height:34px;margin-top:2px}
+  #seasonBadge{display:none}
+  #specLine{display:none}
+  #dock{width:100%;max-width:none;margin:0;padding:8px 10px;gap:8px;clip-path:none;border-radius:12px}
+  #dockTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #sizes{display:flex;gap:5px;margin:0}
+  .size{height:30px;min-width:34px;flex:none;font-size:12px}
+  #swatches{margin:0;gap:7px}
+  .sw{width:26px;height:26px}
+  #custRow{display:flex;gap:8px;margin:0}
+  #custRow input{height:34px;font-size:13px;padding:0 10px}
+  #custNum{width:56px}
+  #sumLine{display:none}
+  #dockBuy{flex-direction:row;align-items:center;gap:8px}
+  #prodMeta{flex:0 0 auto}
+  #prodPrice{font-size:15px}
+  #detailsBtn{height:42px;padding:0 10px;font-size:12px}
+  #orderBtn{flex:1;height:42px;font-size:13.5px;min-width:0}
+}
 </style>
 </head>
 <body class="loading" dir="rtl">
@@ -368,7 +399,8 @@ function applyViewOffset(){
   if(innerWidth >= 768){
     camera.setViewOffset(innerWidth, innerHeight, Math.round(Math.min(innerWidth,innerHeight)*.12), Math.round(innerHeight*.08), innerWidth, innerHeight);
   } else {
-    camera.clearViewOffset();
+    /* phone: lift the subject just enough that the cleats and ball clear the kit strip */
+    camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.025), innerWidth, innerHeight);
   }
 }
 applyViewOffset();
