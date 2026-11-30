@@ -228,7 +228,7 @@ body.lite #liteBadge{display:block}
     background:radial-gradient(circle at 50% 38%,rgba(207,228,255,.20) 0%,rgba(130,160,205,.07) 56%,rgba(14,20,31,0) 80%),rgba(14,20,31,.82)}
   #kitRow .kc img{height:133px;width:120px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.55))}
   #kitRow .kc .plus{height:133px;color:rgba(255,255,255,.55);font-size:26px}
-  #kitRow .kc span{height:38px;font-size:12px;display:flex;align-items:center;justify-content:center}
+  #kitRow .kc span{height:38px;font-size:12px;line-height:38px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* active card: white border and inverted label, no gold wash over the shirt */
   #kitRow .kc.on{background:radial-gradient(circle at 50% 38%,rgba(207,228,255,.24) 0%,rgba(130,160,205,.08) 56%,rgba(16,23,36,0) 80%),rgba(16,23,36,.9);
     border:2px solid #FFFFFF;transform:scale(1.04);
@@ -250,7 +250,7 @@ body.lite #liteBadge{display:block}
     box-shadow:0 0 0 1px rgba(212,175,55,.45),0 8px 20px rgba(0,0,0,.5)}
   #kitRow .kc img{height:72px;width:66px;object-fit:contain}
   #kitRow .kc .plus{height:72px;font-size:20px}
-  #kitRow .kc span{height:28px;font-size:10px;line-height:12px;padding:0 6px;display:flex;align-items:center;justify-content:center;text-align:center}
+  #kitRow .kc span{height:28px;font-size:10px;line-height:28px;padding:0 6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* title block moves to the top-left on the phone so it never crosses the player */
   #legendInfo{top:64px;inset-inline:auto;inset-inline-start:16px;text-align:start;max-width:220px}
   #legendName{font-size:26px;line-height:28px;max-width:170px;margin-top:2px}
@@ -1712,6 +1712,9 @@ if(SHOT){
 }
 animate();
 setTimeout(paintKitCards,500); setTimeout(paintKitCards,2500);
+/* the photo-kit card needs its thumbnail even while the RED CLUB design is on the player,
+   otherwise it renders as a bare label */
+try{ loadPhotoKit(PHOTO_KIT.src).then(()=>paintKitCards()).catch(()=>{}); }catch(e){}
 </script>
 </body>
 </html>
