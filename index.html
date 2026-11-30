@@ -1528,6 +1528,7 @@ gltfLoader.load(CHAR.file, (g)=>{
 function rebuildKit(){
   buildJerseyMats();
   applyKitTint(); if(CHAR===CHARS.shannon) drawShannonKit(); makeBackPatch(); makeChestPatch();
+  if(typeof PLAYERS!=='undefined'){ try{ if(PLAYERS[activeIdx]){ PLAYERS[activeIdx].paintedKit=state.kit; PLAYERS[activeIdx].kit=state.kit; } }catch(e){} }
   torso.material = [jerseySideMat, jerseySideMat, jerseySideMat, jerseySideMat, jerseyFrontMat, jerseyBackMat];
   arms.L.children[1].material = jerseySideMat;
   arms.R.children[1].material = jerseySideMat;
@@ -1625,7 +1626,17 @@ document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kic
    grounding and the greeting already write mixamoPlayer.position/rotation every
    frame. Selecting a player rebinds the legacy kit globals to that player and
    slides the layout groups. */
-const SQUAD_X = [-1.0, 0, 1.0];
+/* the wings sit a touch back and a touch smaller so all three players fit the
+   393px frame without being sliced by the screen edges. Framing belongs to the
+   SLOT, not the player, so whoever slides to the centre always comes forward
+   full size and whoever slides out becomes a wing. */
+const WING_Z = 0.02, WING_SCALE = 0.86;
+const SQUAD_SLOTS = [
+  {x:-0.62, z:WING_Z, yaw: 0.30, s:WING_SCALE},
+  {x:    0, z:     0, yaw:    0, s:1},
+  {x: 0.62, z:WING_Z, yaw:-0.30, s:WING_SCALE},
+];
+const SQUAD_X = SQUAD_SLOTS.map(s=>s.x);
 const SQUAD_NAMES = [{n:'7', ar:'الظهير', en:'Full-back'}, {n:'10', ar:'صانع اللعب', en:'Playmaker'}, {n:'9', ar:'المهاجم', en:'Striker'}];
 const PLAYERS = [];
 let activeIdx = 1;
@@ -1654,11 +1665,12 @@ function clonePlayerMaterials(root){
     o.castShadow=true;
   });
 }
-function makeSquadWrapper(model, parent, x, z, yaw){
+function makeSquadWrapper(model, parent, x, z, yaw, scale){
   const w=new THREE.Group();
   w.name='SquadLayout_'+(model.name||'Player');
   parent.add(w); w.add(model);
   w.position.set(x,0,z); w.rotation.y=yaw;
+  if(scale) w.scale.setScalar(scale);
   return w;
 }
 function grabParts(g){
@@ -1669,6 +1681,30 @@ function grabParts(g){
     if(CHAR.socks && o.name===CHAR.socks) p.socksMat=o.material;
   }});
   return p;
+}
+/* the whole kit pipeline reads module-level globals, so painting a player other
+   than the selected one means lending those globals for the length of the call */
+function withPlayer(p, fn){
+  const save={mixamoPlayer, mixer, topsObj, topsMat, bottomsMat, socksMat, shortsTex,
+              backPatch, chestPatch, idleAction, currentAction, waveHold, kit:state.kit};
+  mixamoPlayer=p.group; mixer=p.mixer; topsObj=p.topsObj; topsMat=p.topsMat;
+  bottomsMat=p.bottomsMat; socksMat=p.socksMat; shortsTex=p.shortsTex;
+  backPatch=p.backPatch; chestPatch=p.chestPatch;
+  idleAction=p.idle; currentAction=p.idle; waveHold=false;
+  state.kit=p.kit;
+  /* a background repaint has nobody watching, so swap the atlas straight away
+     instead of running the 380ms gold-flash transition meant for a tap */
+  const prevSwap=window.__instantSwap; window.__instantSwap=true;
+  try{ fn(); }
+  finally{
+    p.topsMat=topsMat; p.bottomsMat=bottomsMat; p.socksMat=socksMat; p.shortsTex=shortsTex;
+    p.backPatch=backPatch; p.chestPatch=chestPatch; p.paintedKit=p.kit;
+    mixamoPlayer=save.mixamoPlayer; mixer=save.mixer; topsObj=save.topsObj; topsMat=save.topsMat;
+    bottomsMat=save.bottomsMat; socksMat=save.socksMat; shortsTex=save.shortsTex;
+    backPatch=save.backPatch; chestPatch=save.chestPatch;
+    idleAction=save.idleAction; currentAction=save.currentAction; waveHold=save.waveHold;
+    state.kit=save.kit; window.__instantSwap=prevSwap;
+  }
 }
 function buildSquad(){
   const heroModel=mixamoPlayer, squadParent=heroModel.parent||scene;
@@ -1682,17 +1718,25 @@ function buildSquad(){
     const old=[]; g.traverse(o=>{ if(o.userData && o.userData.__patch) old.push(o); });
     old.forEach(o=>{ if(o.parent) o.parent.remove(o); });
     clonePlayerMaterials(g);
-    const yaw = i===0 ? 0.34 : -0.34;
-    const layout=makeSquadWrapper(g, squadParent, SQUAD_X[i], -0.06, yaw);
+    const slot=SQUAD_SLOTS[i];
+    const yaw = slot.yaw;
+    const layout=makeSquadWrapper(g, squadParent, slot.x, slot.z, yaw, slot.s);
     const p=grabParts(g);
     if(p.topsMat && p.topsMat.map){ p.topsMat.map=cloneTextureWithOwnImage(p.topsMat.map); p.topsMat.needsUpdate=true; }
     if(p.bottomsMat && p.bottomsMat.map){ p.bottomsMat.map=cloneTextureWithOwnImage(p.bottomsMat.map); p.bottomsMat.needsUpdate=true; p.shortsTex=p.bottomsMat.map; }
     p.mixer=new THREE.AnimationMixer(g);
     p.idle=p.mixer.clipAction(idleAction.getClip()); p.idle.play();
-    p.layout=layout; p.kit=i; p.num=''; p.name=''; p.tx=SQUAD_X[i]; p.trot=yaw;
+    p.layout=layout; p.num=''; p.name=''; p.tx=SQUAD_X[i]; p.trot=yaw;
+    p.kit = i===0 ? 2 : 1;
     PLAYERS[i]=p;
+    /* paint this clone's own kit into its own atlas now, so the three players
+       stand on the stage wearing three different shirts */
+    withPlayer(p, ()=>{
+      applyKitTint(); if(CHAR===CHARS.shannon) drawShannonKit();
+      makeBackPatch(); makeChestPatch();
+    });
   });
-  PLAYERS[0].kit=2; PLAYERS[1].kit=0; PLAYERS[2].kit=1;
+  PLAYERS[1].paintedKit=PLAYERS[1].kit;
   PLAYERS[1].tx=0; PLAYERS[1].trot=0;
   squadUI();
 }
@@ -1705,9 +1749,11 @@ function slotPlayer(i, now){
   const items=[];
   PLAYERS.forEach((p,k)=>{ if(!p || !p.layout) return;
     const slot=((k-i+1)%3+3)%3;
-    const toX=SQUAD_X[slot], toYaw = slot===1 ? 0 : (slot===0 ? 0.34 : -0.34);
-    p.tx=toX; p.trot=toYaw;
-    items.push({p, fromX:p.layout.position.x, fromYaw:p.layout.rotation.y, toX, toYaw});
+    const to=SQUAD_SLOTS[slot];
+    p.tx=to.x; p.tz=to.z; p.trot=to.yaw; p.ts=to.s;
+    items.push({p, fromX:p.layout.position.x, fromZ:p.layout.position.z,
+                fromYaw:p.layout.rotation.y, fromS:p.layout.scale.x,
+                toX:to.x, toZ:to.z, toYaw:to.yaw, toS:to.s});
   });
   squadTween={start:now, duration:SQUAD_TWEEN_MS, items};
   sampleSquadTween(0);
@@ -1719,7 +1765,9 @@ function sampleSquadTween(elapsedMs){
   squadTween.items.forEach(it=>{
     const l=it.p.layout;
     l.position.x=it.fromX+(it.toX-it.fromX)*t;
+    l.position.z=it.fromZ+(it.toZ-it.fromZ)*t;
     l.rotation.y=it.fromYaw+(it.toYaw-it.fromYaw)*t;
+    l.scale.setScalar(it.fromS+(it.toS-it.fromS)*t);
   });
   if(raw>=1) squadTween=null;
 }
@@ -1740,9 +1788,13 @@ function usePlayer(i){
   currentAction=p.idle; waveHold=false;
   state.kit=p.kit;
   document.querySelectorAll('.sw').forEach((x,j)=>x.classList.toggle('on', j===p.kit));
-  applyKitTint(); if(CHAR===CHARS.shannon) drawShannonKit();
-  makeBackPatch(); makeChestPatch();
-  p.shortsTex=shortsTex; p.backPatch=backPatch; p.chestPatch=chestPatch;
+  /* repainting the atlas allocates a fresh canvas and GPU texture, so only paint
+     when this player's kit actually changed or its atlas is missing */
+  if(p.paintedKit!==p.kit || !p.topsMat || !p.topsMat.map){
+    applyKitTint(); if(CHAR===CHARS.shannon) drawShannonKit();
+    makeBackPatch(); makeChestPatch();
+    p.shortsTex=shortsTex; p.backPatch=backPatch; p.chestPatch=chestPatch; p.paintedKit=p.kit;
+  }
   slotPlayer(i);
   squadUI();
 }
