@@ -239,7 +239,12 @@ body.lite #liteBadge{display:block}
   #legendInfo{top:64px;inset-inline:auto;inset-inline-start:16px;text-align:start;max-width:220px}
   #legendName{font-size:26px;line-height:28px;max-width:170px;margin-top:2px}
   #seasonBadge{display:none}
-  #legendStrip{display:none}
+  /* legend chips stay on the phone as a slim rail on the left edge so the legend can still be switched */
+  #legendStrip{inset-inline:auto;left:8px;right:auto;top:150px;bottom:auto;display:flex;flex-direction:column;
+    gap:6px;justify-content:flex-start;align-items:flex-start}
+  #legendStrip .legendChip{min-width:0;width:40px;padding:4px 2px 3px;gap:1px;border-radius:8px}
+  #legendStrip .legendChip .num{font-size:15px;line-height:16px}
+  #legendStrip .legendChip .yr{font-size:8.5px;line-height:10px}
   /* camera pills tuck into the top-right corner so they never cross the title or the head */
   #presets{inset-inline:auto;inset-inline-end:12px;top:calc(env(safe-area-inset-top,0px) + 52px);justify-content:flex-end;gap:6px}
   #presets .pill{font-size:11px;padding:5px 9px}
@@ -258,7 +263,9 @@ body.lite #liteBadge{display:block}
   #dockBuy{flex-direction:row;align-items:center;gap:10px}
   #prodMeta{flex:0 0 auto}
   #prodPrice{font-size:16px}
-  #detailsBtn{display:none}
+  #detailsBtn{width:40px;min-width:40px;flex:0 0 40px;height:40px;padding:0;font-size:0;border-radius:50%;
+    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.26)}
+  #detailsBtn::before{content:'i';font:800 14px/1 Cairo,Arial;letter-spacing:0}
   #prodThumb{width:34px;height:34px;border-radius:8px}
   #orderBtn{flex:1;height:40px;font-size:12px;min-width:0}
 }
