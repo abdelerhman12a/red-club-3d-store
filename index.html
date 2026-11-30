@@ -295,6 +295,7 @@ body.lite #liteBadge{display:block}
   border-radius:999px; border:1px solid rgba(255,255,255,.16); background:rgba(10,12,20,.62);
   color:#e9ecf4; font-size:12px; letter-spacing:.02em; backdrop-filter:blur(8px); cursor:pointer}
 #squadStrip .pchip .n{font-weight:700; color:var(--gold,#d4af37)}
+#squadStrip .pchip .sw2{width:9px; height:9px; border-radius:50%; box-shadow:0 0 0 1px rgba(255,255,255,.45)}
 #squadStrip .pchip.on{background:#fff; color:#0b0d14; border-color:#fff}
 #squadStrip .pchip.on .n{color:#b01a25}
 @media (min-width:768px){ #squadStrip{bottom:auto; top:112px} }
@@ -934,11 +935,10 @@ const PHOTO_KIT = { src:'kit-photo-rm.webp', ar:'صورة تيشيرت حقيق�
                     trim:'#F2F2F2', shorts:'#14151C', socks:'#14151C' };
 /* sample kits: real shirts photographed by a supplier, dropped in as a demo of the
    pipeline. The photos belong to that shop - they are placeholders, not licensed art. */
-const SAMPLE_KITS = [
-  { file:'kit-sample-egypt.webp',   ar:'مصر',    en:'Egypt' },
-  { file:'kit-sample-zamalek.webp', ar:'الزمالك', en:'Zamalek' },
-  { file:'kit-sample-ahly.webp',    ar:'الأهلي',  en:'Al Ahly' },
-];
+/* the supplier's sample shirts are NOT part of the published store: those photos
+   carry real crests and maker marks that are not ours to ship. The array stays so
+   the pipeline can be fed licensed photos later; the files are not in this repo. */
+const SAMPLE_KITS = [];
 const photoKit = { on:false, img:null, base:'#15151b' };
 function loadPhotoKit(src){
   if(!src) return Promise.resolve(null);
@@ -1099,7 +1099,10 @@ function paintPhotoPrint(x,R,S,spec){
   x.restore();
 }
 function buildKitAtlas(spec){
-  const S=2048;
+  /* three players means three atlases alive at once: 2048 is ~37MB each with the
+     GPU copy, which is what makes a weaker phone reload the tab. A phone screen
+     cannot show the difference, so phones get half the resolution. */
+  const S=(innerWidth<=500)?1024:2048;
   const c=document.createElement('canvas'); c.width=c.height=S; const x=c.getContext('2d');
   x.fillStyle=spec.base||'#1b1b22'; x.fillRect(0,0,S,S);
   const FR=ATLAS.front, BK=ATLAS.back, SR=ATLAS.sleeveR, SL=ATLAS.sleeveL, MI=ATLAS.misc;
@@ -1201,7 +1204,7 @@ function paintKitCards(){
     const cvs=buildKitAtlas({base:'#B3122B', trim:'#D4AF37', collar:'#FFFFFF', print:'#FFFFFF',
                              sleeve:'#B3122B', skin:'#BC835C', num:'22', name:'', era:22});
     const b=document.getElementById('kRedClub');
-    if(b) b.innerHTML='<img alt="" src="'+shirtThumb(cvs,[0,0,0.484*2048,0.605*2048],152,172)+'"><span>'+(state.lang==='ar'?'هوية RED CLUB':'RED CLUB identity')+'</span>';
+    if(b) b.innerHTML='<img alt="" src="'+shirtThumb(cvs,[0,0,0.484*cvs.width,0.605*cvs.height],152,172)+'"><span>'+(state.lang==='ar'?'هوية RED CLUB':'RED CLUB identity')+'</span>';
   }catch(e){}
   if(photoKit.img){
     const b=document.getElementById('kPhoto');
@@ -1533,6 +1536,7 @@ function rebuildKit(){
   arms.L.children[1].material = jerseySideMat;
   arms.R.children[1].material = jerseySideMat;
   drawThumb(); updateWatermark();
+  try{ if(typeof squadUI==='function') squadUI(); }catch(e){}
 }
 
 /* ================= Animation (procedural idle + kick) ================= */
@@ -1826,7 +1830,7 @@ function squadUI(){
     SQUAD_NAMES.forEach((nm,i)=>{
       const b=document.createElement('button');
       b.className='pchip'; b.type='button';
-      b.innerHTML='<span class="n">'+nm.n+'</span><span class="lbl"></span>';
+      b.innerHTML='<span class="n">'+nm.n+'</span><span class="sw2"></span><span class="lbl"></span>';
       b.onclick=()=>usePlayer(i);
       el.appendChild(b);
     });
@@ -1835,6 +1839,10 @@ function squadUI(){
     b.classList.toggle('on', i===activeIdx);
     b.querySelector('.lbl').textContent = state.lang==='ar' ? SQUAD_NAMES[i].ar : SQUAD_NAMES[i].en;
     b.setAttribute('aria-pressed', String(i===activeIdx));
+    /* the swatch is that player's own kit, so the strip reads as three players
+       with three shirts rather than one shirt at a time */
+    const sw=b.querySelector('.sw2'), pl=PLAYERS[i];
+    if(sw && pl) sw.style.background=(KITS[pl.kit]||KITS[0]).c;
   });
 }
 /* tap a player to select him */
