@@ -645,6 +645,19 @@ podium.material.envMapIntensity = .25; podium.position.y = .74; scene.add(podium
 const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06,.008,10,64),
   new THREE.MeshPhysicalMaterial({color:'#D4AF37', roughness:.34, metalness:.8, emissive:'#3a2f10', emissiveIntensity:.18}));
 ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
+// stage light pooling on the floor around the podium base: a wide, very soft ring so the
+// platform reads as lit from above instead of pasted on the floor
+(function(){
+  const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d');
+  const g=x.createRadialGradient(128,128,52,128,128,126);
+  g.addColorStop(0,'rgba(96,128,170,0)'); g.addColorStop(.42,'rgba(96,128,170,.30)');
+  g.addColorStop(.72,'rgba(70,98,138,.12)'); g.addColorStop(1,'rgba(70,98,138,0)');
+  x.fillStyle=g; x.fillRect(0,0,256,256);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6),
+    new THREE.MeshBasicMaterial({map:t, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false, opacity:.5}));
+  m.rotation.x=-Math.PI/2; m.position.y=.004; scene.add(m);
+})();
 // soft contact shadow (fake, radial gradient sprite)
 (function(){
   const c=document.createElement('canvas'); c.width=c.height=256; const x=c.getContext('2d');
