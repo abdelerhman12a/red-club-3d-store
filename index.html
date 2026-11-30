@@ -1037,10 +1037,13 @@ function buildKitAtlas(spec){
      axis (v = R.y + (1-t)*R.h, t=0 at the shoulder cap, 1 at the cuff). So a
      constant-v line in the island IS that ring: the hem is a plain horizontal cut,
      with the shoulder end at the BOTTOM of the island and the cuff at the top. */
-  const HEM_T = 0.42;                 // hem position along the shoulder -> cuff axis
+  /* hem position along the shoulder -> cuff axis, measured per island: the two
+     islands normalise t against their own vertex span and the left one carries
+     extra shoulder geometry, which put its hem ~9% of the arm length lower. */
+  const HEM_T = { r: 0.42, l: 0.335 };
   [SR,SL].forEach(R=>{
     const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
-    const yCut = ry + (1-HEM_T)*rh;   // hem line in canvas y
+    const yCut = ry + (1-(R===SR?HEM_T.r:HEM_T.l))*rh;   // hem line in canvas y
     x.fillStyle=spec.sleeve||spec.base; x.fillRect(rx-8,ry-8,rw+16,rh+16);
     x.save(); x.beginPath(); x.rect(rx,ry,rw,rh); x.clip();
     if(location.search.includes('vtest')){
