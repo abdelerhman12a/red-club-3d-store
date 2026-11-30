@@ -110,7 +110,7 @@ body.loading .hud{opacity:0;pointer-events:none}
 #prodPrice small{font-size:11px;color:var(--txt2);font-weight:400}
 #detailsBtn{background:none;border:1px solid var(--line);color:var(--txt2);border-radius:10px;padding:8px 12px;font-size:12.5px;font-family:inherit;cursor:pointer;flex-shrink:0}
 #orderRow{display:flex;gap:8px}
-#orderBtn{flex:1;height:52px;border:none;border-radius:14px;background:var(--red);color:#fff;font-family:'Cairo';font-weight:900;
+#orderBtn{flex:1;height:52px;border:none;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);border-radius:0;background:var(--red);color:#fff;font-family:'Cairo';font-weight:900;
   font-size:16.5px;cursor:pointer;box-shadow:0 6px 24px rgba(200,16,46,.35);display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s}
 #orderBtn:active{transform:scale(.97);background:var(--red-dark)}
 /* ---------- Bottom sheet ---------- */
@@ -175,7 +175,7 @@ body.lite #liteBadge{display:block}
 #miniTools{display:flex;gap:6px}
 #miniTools .tool{width:36px;height:36px;font-size:15px;flex:1}
 #productBar{background:none;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 10px);bottom:0}
-#dock{border-radius:20px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:520px;margin-inline:auto;width:100%;background:rgba(14,16,24,.78)}
+#dock{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);border-radius:0;padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:520px;margin-inline:auto;width:100%;background:rgba(14,16,24,.78)}
 #dockTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #swatches{margin:0;gap:9px}
 .sw{width:28px;height:28px}
@@ -196,7 +196,7 @@ body.lite #liteBadge{display:block}
 .legendChip .num{font-size:17px}
 #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 190px)}
 @media (max-width:767px){ #legendBio{display:none} .vside{display:none!important} }
-@media (min-width:768px){ #presets{inset-inline:0;top:60px;bottom:auto;height:auto} #presets .pill{height:auto} #tools{top:190px;inset-inline-start:auto;inset-inline-end:24px} #legendStrip{inset-inline:auto;inset-inline-start:24px;top:190px;bottom:auto;flex-direction:column} #legendBio{display:none} #legendInfo{top:108px} #dock{max-width:560px} }
+@media (min-width:768px){ #legendInfo{top:52px} #legendName{font-size:30px} #presets{inset-inline:0;top:60px;bottom:auto;height:auto} #presets .pill{height:auto} #tools{top:190px;inset-inline-start:auto;inset-inline-end:24px} #legendStrip{inset-inline:auto;inset-inline-start:24px;top:190px;bottom:auto;flex-direction:column} #legendBio{display:none} #legendInfo{top:108px} #dock{max-width:560px} }
 .vside{display:none!important}
 </style>
 </head>
@@ -339,13 +339,13 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#07090F');
 scene.fog = new THREE.Fog('#07090F', 9, 22);
 
-const camera = new THREE.PerspectiveCamera(34, innerWidth/innerHeight, .1, 60);
+const camera = new THREE.PerspectiveCamera(30, innerWidth/innerHeight, .1, 60);
 camera.position.set(1.6, 2.5, 6.6); if(!location.search.includes('shot=1')) setTimeout(()=>goCam('front',.014), 120);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.45, 0);
 controls.enableDamping = true; controls.dampingFactor = .06;
-controls.minDistance = 1.6; controls.maxDistance = 7;
+controls.minDistance = 1.6; controls.maxDistance = 9.5;
 controls.maxPolarAngle = Math.PI * .55; controls.minPolarAngle = Math.PI * .18;
 controls.enablePan = false;
 camera.lookAt(0, 1.45, 0);
@@ -1442,7 +1442,7 @@ if(SHOTCAM && CAMS[SHOTCAM]){
 if(SHOT && !SHOTCAM){
   const nar=innerWidth/innerHeight;
   const k = camK(nar);
-  camera.position.set(1.18*k,2.10*k,4.82*k); camera.lookAt(0,1.45,0); controls.target.set(0,1.45,0); controls.update();
+  camera.position.set(2.45*k,2.34*k,7.55*k); camera.lookAt(0,1.45,0); controls.target.set(0,1.45,0); controls.update();
 }
 if(SHOT){
   document.getElementById('loader').style.display='none';
