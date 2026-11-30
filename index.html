@@ -298,7 +298,13 @@ body.lite #liteBadge{display:block}
 #squadStrip .pchip .sw2{width:9px; height:9px; border-radius:50%; box-shadow:0 0 0 1px rgba(255,255,255,.45)}
 #squadStrip .pchip.on{background:#fff; color:#0b0d14; border-color:#fff}
 #squadStrip .pchip.on .n{color:#b01a25}
-@media (min-width:768px){ #squadStrip{bottom:auto; top:112px} }
+@media (min-width:768px){
+  /* keep the chips in the dock's own column: floating them at a fixed top landed
+     them on the size row and the name field */
+  #squadStrip{position:static; inset:auto; top:auto; bottom:auto; justify-content:flex-start; gap:5px; flex-wrap:nowrap}
+  #squadStrip .pchip{height:26px; padding:0 7px; font-size:11px}
+  #squadStrip .pchip .lbl{display:none}
+}
 </style>
 </head>
 <body class="loading" dir="rtl">
