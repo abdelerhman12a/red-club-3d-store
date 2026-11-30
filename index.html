@@ -256,7 +256,7 @@ body.lite #liteBadge{display:block}
   #legendName{font-size:26px;line-height:28px;max-width:170px;margin-top:2px}
   #seasonBadge{display:none}
   /* legend chips stay on the phone as a slim rail on the left edge so the legend can still be switched */
-  #legendStrip{inset-inline:auto;left:8px;right:auto;top:150px;bottom:auto;display:flex;flex-direction:column;
+  #legendStrip{inset-inline:auto;inset-inline-start:auto;inset-inline-end:8px;top:150px;bottom:auto;display:flex;flex-direction:column;
     gap:6px;justify-content:flex-start;align-items:flex-start}
   #legendStrip .legendChip{min-width:0;width:40px;padding:4px 2px 3px;gap:1px;border-radius:8px}
   #legendStrip .legendChip .num{font-size:15px;line-height:16px}
@@ -1132,14 +1132,14 @@ function paintKitCards(){
     const cvs=buildKitAtlas({base:'#B3122B', trim:'#D4AF37', collar:'#FFFFFF', print:'#FFFFFF',
                              sleeve:'#B3122B', skin:'#BC835C', num:'22', name:'', era:22});
     const b=document.getElementById('kRedClub');
-    if(b) b.innerHTML='<img alt="" src="'+shirtThumb(cvs,[0,0,0.484*2048,0.605*2048],152,172)+'"><span>هوية RED CLUB</span>';
+    if(b) b.innerHTML='<img alt="" src="'+shirtThumb(cvs,[0,0,0.484*2048,0.605*2048],152,172)+'"><span>'+(state.lang==='ar'?'هوية RED CLUB':'RED CLUB identity')+'</span>';
   }catch(e){}
   if(photoKit.img){
     const b=document.getElementById('kPhoto');
-    if(b) b.innerHTML='<img alt="" src="'+shirtThumb(photoKit.img,[0,0,photoKit.img.width,photoKit.img.height],152,172)+'"><span>صورة تيشيرت حقيقي</span>';
+    if(b) b.innerHTML='<img alt="" src="'+shirtThumb(photoKit.img,[0,0,photoKit.img.width,photoKit.img.height],152,172)+'"><span>'+(state.lang==='ar'?'صورة تيشيرت حقيقي':'Real shirt photo')+'</span>';
   }
   const up=document.getElementById('kUpload');
-  if(up && !up.querySelector('.plus')) up.innerHTML='<span class="plus">+</span><span>ارفع صورة</span>';
+  if(up) up.innerHTML='<span class="plus">+</span><span>'+(state.lang==='ar'?'ارفع صورة':'Upload a photo')+'</span>';
 }
 function drawShannonKit(){
   if(!topsMat || CHAR!==CHARS.shannon) return;
@@ -1584,9 +1584,11 @@ document.getElementById('kFile').onchange=e=>{
   rd.onload=()=>{ const im=new Image(); im.onload=()=>{ photoKit.img=im; photoKit.base=dominantColour(im); setPhotoMode(true, im.src); toast('الصورة اتحطت على اللاعب'); }; im.src=rd.result; };
   rd.readAsDataURL(f);
 };
-let custTimer;
+/* separate debounces: one shared timer dropped the number when the name was typed
+   within 350ms of it, and the order went out with the season default instead */
+let custTimer, numTimer;
 document.getElementById('custName').oninput = e=>{ clearTimeout(custTimer); custTimer=setTimeout(()=>{ state.name=e.target.value.trim(); rebuildKit(); },350); };
-document.getElementById('custNum').oninput = e=>{ e.target.value=e.target.value.replace(/\D/g,'').slice(0,2); clearTimeout(custTimer); custTimer=setTimeout(()=>{ state.num=e.target.value; rebuildKit(); refreshInfo(); },350); };
+document.getElementById('custNum').oninput = e=>{ e.target.value=e.target.value.replace(/\D/g,'').slice(0,2); clearTimeout(numTimer); numTimer=setTimeout(()=>{ state.num=e.target.value; rebuildKit(); refreshInfo(); },350); };
 
 /* ================= WhatsApp order ================= */
 function order(){
@@ -1650,8 +1652,11 @@ document.getElementById('langBtn').onclick = ()=>{
   document.body.dir = ar? 'rtl':'ltr';
   document.documentElement.lang = state.lang;
   document.getElementById('langBtn').textContent = ar? 'EN':'عربي';
+  /* the brand line is markup, not a data-i18n node, so it needs its own swap */
+  document.getElementById('brand').innerHTML = ar? 'النادي <b>الأحمر</b> • المتجر الافتراضي' : 'RED <b>CLUB</b> • Virtual Store';
   document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent = T(el.dataset.i18n));
   document.querySelectorAll('[data-i18n-ph]').forEach(el=>el.placeholder = T(el.dataset.i18nPh));
+  try{ paintKitCards(); }catch(e){}
   refreshInfo();
 };
 
