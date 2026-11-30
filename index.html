@@ -426,7 +426,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#07090F');
 scene.fog = new THREE.Fog('#07090F', 9, 22);
 
-const camera = new THREE.PerspectiveCamera(30, innerWidth/innerHeight, .1, 60);
+const camera = new THREE.PerspectiveCamera(34, innerWidth/innerHeight, .1, 60);
 /* desktop has a 248px rail on the right, so the subject is pushed left into the free
    stage and lifted clear of the kit strip. Mobile keeps the plain framing. */
 function applyViewOffset(){
@@ -1603,7 +1603,7 @@ setInterval(()=>{ if(!_reduced && !document.hidden && !state.lite && performance
 document.getElementById('kickBtn').addEventListener('click',()=>{
   setTimeout(()=>{
     toast(T('goal')); if(_reduced) return;
-    const cols=['#C8102E','#D4AF37','#FFFFFF']; const f0=34; let k=0; if(window.__punch) return; window.__punch=true;
+    const cols=['#C8102E','#D4AF37','#FFFFFF']; const f0=camera.fov; let k=0; if(window.__punch) return; window.__punch=true;
     const pun=()=>{ k+=1/20; camera.fov=f0-1.8*Math.sin(Math.min(k,1)*Math.PI); camera.updateProjectionMatrix(); if(k<1) requestAnimationFrame(pun); else { camera.fov=f0; camera.updateProjectionMatrix(); window.__punch=false; } }; pun();
     for(let i=0;i<40;i++){ const d=document.createElement('i'); d.className='confetti'; d.style.left=(Math.random()*100)+'vw'; d.style.background=cols[i%3]; d.style.transform='rotate('+(Math.random()*360)+'deg)'; document.body.appendChild(d);
       d.animate([{transform:d.style.transform+' translateY(0)',opacity:1},{transform:'rotate('+(Math.random()*720)+'deg) translateY('+(innerHeight*(.6+Math.random()*.5))+'px)',opacity:.9}],{duration:1400+Math.random()*900,easing:'cubic-bezier(.2,.6,.4,1)',delay:Math.random()*250}).onfinish=()=>d.remove(); }
