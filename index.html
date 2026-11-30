@@ -416,7 +416,7 @@ const _coarse=matchMedia('(pointer: coarse)').matches, _weak=(navigator.hardware
 renderer.setPixelRatio(Math.min(devicePixelRatio, _coarse?(_weak?1.25:1.6):2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.10;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.domElement.addEventListener('webglcontextlost',e=>e.preventDefault());
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -457,14 +457,14 @@ scene.environmentIntensity = .55;
 
 /* 3-point broadcast rig */
 const key = new THREE.DirectionalLight('#FFF6EB', 2.2); key.position.set(1.8, 2.8, 3.2); key.castShadow=true; key.shadow.mapSize.set(_coarse?512:1024,_coarse?512:1024); key.shadow.bias=-.0004; key.shadow.radius=3.5; key.target.position.set(0,1,0); scene.add(key.target); Object.assign(key.shadow.camera,{left:-2,right:2,top:2.6,bottom:-1,near:1,far:14}); key.shadow.camera.updateProjectionMatrix(); scene.add(key);
-const rimL = new THREE.DirectionalLight('#CFE4FF', 1.8); rimL.position.set(-2.2, 2.6, -2.4); scene.add(rimL);
-const rimR = new THREE.DirectionalLight('#CFE4FF', 1.4); rimR.position.set(2.4, 2.4, -2.2); scene.add(rimR);
+const rimL = new THREE.DirectionalLight('#CFE4FF', 1.5); rimL.position.set(-2.2, 2.6, -2.4); scene.add(rimL);
+const rimR = new THREE.DirectionalLight('#CFE4FF', 1.2); rimR.position.set(2.4, 2.4, -2.2); scene.add(rimR);
 /* broadcast separation: two cool rims from behind the shoulders, so the silhouette
    pops off the dark void without washing the jersey flat the way a global cool
    light did. */
-const warmFill = new THREE.PointLight('#ffd6be', .35, 6, 2); warmFill.position.set(0, .4+.8, 2.2); scene.add(warmFill);
+const warmFill = new THREE.PointLight('#ffd6be', .5, 6, 2); warmFill.position.set(0, .4+.8, 2.2); scene.add(warmFill);
 let keyPulse=0; const KEY_BASE=1.75;
-const bounce = new THREE.PointLight('#C8102E', 2, 7, 2); bounce.position.set(0, .25, 1.4); scene.add(bounce);
+const bounce = new THREE.PointLight('#C8102E', .8, 7, 2); bounce.position.set(0, .25, 1.4); scene.add(bounce);
 const amb = new THREE.AmbientLight('#3A3F52', .32); scene.add(amb);
 if(location.search.includes('flat=1')){ amb.intensity = 6; renderer.toneMapping = THREE.NoToneMapping; }
 
