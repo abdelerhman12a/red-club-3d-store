@@ -964,17 +964,21 @@ function paintDesignFront(x,R,S,spec){
   x.strokeStyle='#D4AF37'; x.lineWidth=rw*0.013;
   x.beginPath(); x.moveTo(rx+rw*0.278,ry+rh*0.022); x.lineTo(rx+rw*0.5,ry+rh*0.101); x.lineTo(rx+rw*0.722,ry+rh*0.022); x.stroke();
   // crest on the wearer's left chest
-  x.save(); x.translate(rx+rw*0.74, ry+rh*0.205); x.scale(rw/520,rw/520);
-  x.beginPath(); x.moveTo(-26,-30); x.lineTo(26,-30); x.lineTo(26,6); x.quadraticCurveTo(26,32,0,44);
-  x.quadraticCurveTo(-26,32,-26,6); x.closePath();
-  x.fillStyle='#5E0714'; x.fill(); x.lineWidth=5; x.strokeStyle='#D4AF37'; x.stroke();
-  x.fillStyle='#D4AF37'; x.font='900 30px Cairo, Arial'; x.textAlign='center'; x.fillText('\u2605',0,14);
+  x.save(); x.translate(rx+rw*0.745, ry+rh*0.19); x.scale(rw/470,rw/470);
+  x.beginPath(); x.moveTo(-30,-34); x.lineTo(30,-34); x.lineTo(30,8); x.quadraticCurveTo(30,38,0,52);
+  x.quadraticCurveTo(-30,38,-30,8); x.closePath();
+  x.fillStyle='#46060F'; x.fill();
+  x.lineWidth=7; x.strokeStyle='#D4AF37'; x.stroke();
+  x.lineWidth=2; x.strokeStyle='rgba(255,255,255,.55)';
+  x.beginPath(); x.moveTo(-24,-28); x.lineTo(24,-28); x.lineTo(24,7); x.quadraticCurveTo(24,33,0,45);
+  x.quadraticCurveTo(-24,33,-24,7); x.closePath(); x.stroke();
+  x.fillStyle='#D4AF37'; x.font='900 34px Cairo, Arial'; x.textAlign='center'; x.fillText('\u2605',0,16);
   x.restore();
   // chest sponsor
   x.fillStyle=spec.print||'#D4AF37'; x.textAlign='center';
-  x.font='900 '+Math.round(rw*0.115)+'px Cairo, Arial';
-  try{ x.letterSpacing=(rw*0.012)+'px'; }catch(e){}
-  x.fillText('RED CLUB', rx+rw*0.5, ry+rh*0.42);
+  x.font='900 '+Math.round(rw*0.150)+'px Cairo, Arial';
+  try{ x.letterSpacing=(rw*0.008)+'px'; }catch(e){}
+  x.fillText('RED CLUB', rx+rw*0.5, ry+rh*0.365);
   try{ x.letterSpacing='0px'; }catch(e){}
   x.restore();
 }
