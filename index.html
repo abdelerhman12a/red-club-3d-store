@@ -200,7 +200,25 @@ body.lite #liteBadge{display:block}
 .legendChip .num{font-size:17px}
 #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 190px)}
 @media (max-width:767px){ #legendBio{display:none} .vside{display:none!important} }
-@media (min-width:768px){ #legendInfo{top:108px;inset-inline:auto;inset-inline-end:32px;text-align:start;max-width:320px} #legendName{font-size:42px;line-height:46px;letter-spacing:0} #seasonBadge{font-size:12px;line-height:16px;letter-spacing:0;padding:3px 8px;margin-bottom:6px;opacity:.9} #specLine{font-size:12px;letter-spacing:.04em;opacity:.72;margin-top:10px} #presets{inset-inline:0;top:60px;bottom:auto;height:auto} #presets .pill{height:auto} #tools{top:262px;inset-inline-start:auto;inset-inline-end:24px} #legendStrip{inset-inline:auto;inset-inline-start:24px;top:262px;bottom:auto;flex-direction:column} #legendBio{display:none} #legendInfo{top:108px} #dock{max-width:600px} }
+@media (min-width:768px){ #legendInfo{top:108px;inset-inline:auto;inset-inline-end:32px;text-align:start;max-width:320px} #legendName{font-size:42px;line-height:46px;letter-spacing:0} #seasonBadge{font-size:12px;line-height:16px;letter-spacing:0;padding:3px 8px;margin-bottom:6px;opacity:.9} #specLine{font-size:12px;letter-spacing:.04em;opacity:.72;margin-top:10px} #presets{inset-inline:0;top:60px;bottom:auto;height:auto} #presets .pill{height:auto} #tools{top:262px;inset-inline-start:auto;inset-inline-end:24px} #legendStrip{inset-inline:auto;left:24px;right:auto;top:452px;bottom:auto;flex-direction:column} #legendBio{display:none} #legendInfo{top:108px}
+  /* desktop split: the customizer becomes a right-hand rail, the kit cards a bottom strip */
+  #productBar{position:static;animation:none;background:none;padding:0}
+  #dock{position:fixed;top:88px;right:24px;left:auto;width:248px;max-width:248px;margin:0;padding:16px;
+    display:flex;flex-direction:column;gap:14px;background:rgba(10,14,22,.76);border:1px solid rgba(255,255,255,.14);clip-path:none;border-radius:2px}
+  #dockTop{flex-direction:column;align-items:stretch;gap:12px}
+  #swatches{margin:0;gap:8px}
+  #sizes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0}
+  .size{height:32px;min-width:0;font-size:12px;border-radius:2px}
+  #custRow{margin:0;display:grid;grid-template-columns:1fr 64px;gap:8px}
+  #custRow input{height:36px;padding:0 10px;font-size:13px;border-radius:2px}
+  #dockBuy{flex-direction:column;align-items:stretch;gap:10px}
+  #detailsBtn{height:32px;font-size:12px;width:100%}
+  #orderBtn{height:44px;font-size:13px;width:100%}
+  #kitRow{position:fixed;left:0;right:272px;bottom:20px;margin:0;justify-content:center;gap:14px;z-index:12}
+  #kitRow .kc{width:156px;flex:none}
+  #kitRow .kc img{height:136px}
+  #kitRow .kc .plus{height:136px}
+}
 .vside{display:none!important}
 </style>
 </head>
@@ -239,12 +257,6 @@ body.lite #liteBadge{display:block}
 <div class="hud" id="productBar">
   <div id="dock">
     <div id="dockTop"><div id="swatches"></div><div id="sizes"></div></div>
-    <div id="kitRow">
-      <button class="kc on" id="kRedClub" aria-pressed="true">هوية RED CLUB</button>
-      <button class="kc" id="kPhoto" aria-pressed="false">صورة تيشيرت حقيقي</button>
-      <button class="kc" id="kUpload">ارفع صورة</button>
-      <input type="file" id="kFile" accept="image/*" hidden>
-    </div>
     <div id="custRow">
       <input id="custName" maxlength="12" data-i18n-ph="namePh" placeholder="اسمك على الضهر">
       <input id="custNum" maxlength="2" inputmode="numeric" placeholder="00">
@@ -256,6 +268,12 @@ body.lite #liteBadge{display:block}
       <button id="detailsBtn" data-i18n="details">التفاصيل</button>
       <button id="orderBtn"><span>⚽</span><span data-i18n="order">اطلب عبر واتساب</span></button>
     </div>
+  </div>
+  <div id="kitRow">
+    <button class="kc on" id="kRedClub" aria-pressed="true">هوية RED CLUB</button>
+    <button class="kc" id="kPhoto" aria-pressed="false">صورة تيشيرت حقيقي</button>
+    <button class="kc" id="kUpload">ارفع صورة</button>
+    <input type="file" id="kFile" accept="image/*" hidden>
   </div>
 </div>
 <div id="sheetBack"></div>
@@ -344,7 +362,16 @@ scene.background = new THREE.Color('#07090F');
 scene.fog = new THREE.Fog('#07090F', 9, 22);
 
 const camera = new THREE.PerspectiveCamera(30, innerWidth/innerHeight, .1, 60);
-camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.06), innerWidth, innerHeight);
+/* desktop has a 248px rail on the right, so the subject is pushed left into the free
+   stage and lifted clear of the kit strip. Mobile keeps the plain framing. */
+function applyViewOffset(){
+  if(innerWidth >= 768){
+    camera.setViewOffset(innerWidth, innerHeight, Math.round(Math.min(innerWidth,innerHeight)*.12), Math.round(innerHeight*.08), innerWidth, innerHeight);
+  } else {
+    camera.clearViewOffset();
+  }
+}
+applyViewOffset();
 camera.position.set(1.6, 2.5, 6.6); if(!location.search.includes('shot=1')) setTimeout(()=>goCam('front',.014), 120);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -1317,7 +1344,7 @@ document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kic
 
 /* ================= Camera presets ================= */
 const CAMS = {
-  front: {pos:[1.67,2.02,5.97], tgt:[0,1.40,0]},
+  front: {pos:[1.55,1.98,5.55], tgt:[0,1.38,0]},
   fabric:{pos:[.45,2.0,1.6], tgt:[0,2.0,0]},
   back:  {pos:[-.45,1.85,-4.95], tgt:[0,1.45,0]},
   side:  {pos:[5.0,1.62,0], tgt:[0,1.5,0]},
@@ -1499,7 +1526,7 @@ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(tops
 addEventListener('resize', ()=>{
   if(document.activeElement && document.activeElement.tagName==='INPUT' && innerWidth<768) return;
   camera.aspect = innerWidth/innerHeight;
-  camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.06), innerWidth, innerHeight);
+  applyViewOffset();
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
