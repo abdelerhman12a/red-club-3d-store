@@ -1544,7 +1544,7 @@ function animate(){
   const t = clock.elapsedTime;
   if(mixer) mixer.update(dt);
   if(typeof PLAYERS!=='undefined') PLAYERS.forEach(p=>{ if(p && p.mixer && p.mixer!==mixer) p.mixer.update(dt); });
-  if(typeof PLAYERS!=='undefined') squadStep(dt);
+  if(typeof PLAYERS!=='undefined') updateSquadTween(performance.now());
   if(mixamoPlayer){
     const want = (currentAction===waveAction)? .22 : 0;
     mixamoPlayer.rotation.y += (want - mixamoPlayer.rotation.y) * Math.min(1, dt*3.5);
@@ -1620,16 +1620,47 @@ window.__stageReady=true;
 document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kickAction,true); };
 
 /* ================= Squad: three players on the stage =================
-   One loaded body, cloned twice. Each clone gets its own materials (so its kit can
-   differ), its own mixer (so they breathe out of step) and its own kit index.
-   Selecting a player rebinds the kit globals to that player and pans the camera, so
-   every existing kit/name/number path keeps working untouched. */
+   One loaded body, cloned twice. Layout (squad X, wing yaw) lives on an outer
+   Group per player; the Mixamo root keeps its own transform, because the podium
+   grounding and the greeting already write mixamoPlayer.position/rotation every
+   frame. Selecting a player rebinds the legacy kit globals to that player and
+   slides the layout groups. */
 const SQUAD_X = [-1.0, 0, 1.0];
 const SQUAD_NAMES = [{n:'7', ar:'الظهير', en:'Full-back'}, {n:'10', ar:'صانع اللعب', en:'Playmaker'}, {n:'9', ar:'المهاجم', en:'Striker'}];
 const PLAYERS = [];
 let activeIdx = 1;
 if(backPatch) backPatch.userData.__patch=1;
 if(chestPatch) chestPatch.userData.__patch=1;
+
+/* a texture clone shares its image, so painting one player would paint them all */
+function cloneTextureWithOwnImage(src){
+  if(!src) return null;
+  const im=src.image;
+  if(!im || !(im.width||im.naturalWidth)) return src.clone();
+  const w=im.videoWidth||im.naturalWidth||im.width, h=im.videoHeight||im.naturalHeight||im.height;
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  try{ c.getContext('2d').drawImage(im,0,0,w,h); }catch(e){ console.warn('texture copy failed',e); return src.clone(); }
+  const t=new THREE.CanvasTexture(c);
+  t.name=src.name; t.mapping=src.mapping; t.wrapS=src.wrapS; t.wrapT=src.wrapT;
+  t.colorSpace=src.colorSpace; t.flipY=src.flipY; t.anisotropy=src.anisotropy;
+  t.needsUpdate=true;
+  return t;
+}
+function clonePlayerMaterials(root){
+  const cache=new Map();
+  const one=m=>{ if(!m) return m; if(!cache.has(m)) cache.set(m, m.clone()); return cache.get(m); };
+  root.traverse(o=>{ if(!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+    o.castShadow=true;
+  });
+}
+function makeSquadWrapper(model, parent, x, z, yaw){
+  const w=new THREE.Group();
+  w.name='SquadLayout_'+(model.name||'Player');
+  parent.add(w); w.add(model);
+  w.position.set(x,0,z); w.rotation.y=yaw;
+  return w;
+}
 function grabParts(g){
   const p={group:g, topsObj:null, topsMat:null, bottomsMat:null, socksMat:null, shortsTex:null, backPatch:null, chestPatch:null};
   g.traverse(o=>{ if(o.isMesh){
@@ -1640,45 +1671,61 @@ function grabParts(g){
   return p;
 }
 function buildSquad(){
-  const hero=grabParts(mixamoPlayer);
-  hero.mixer=mixer; hero.idle=idleAction; hero.kit=state.kit;
+  const heroModel=mixamoPlayer, squadParent=heroModel.parent||scene;
+  const heroLayout=makeSquadWrapper(heroModel, squadParent, 0, 0, 0);
+  const hero=grabParts(heroModel);
+  hero.layout=heroLayout; hero.mixer=mixer; hero.idle=idleAction; hero.kit=state.kit;
+  hero.tx=0; hero.trot=0;
   PLAYERS[1]=hero;
   [0,2].forEach(i=>{
-    const g=skClone(mixamoPlayer);
-    g.traverse(o=>{ if(o.userData && o.userData.__patch && o.parent) o.parent.remove(o); });
-    g.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); o.castShadow=true; } });
-    g.position.x=SQUAD_X[i]; g.position.z=-0.06;
-    g.rotation.y = i===0 ? 0.34 : -0.34;
-    scene.add(g);
+    const g=skClone(heroModel);
+    const old=[]; g.traverse(o=>{ if(o.userData && o.userData.__patch) old.push(o); });
+    old.forEach(o=>{ if(o.parent) o.parent.remove(o); });
+    clonePlayerMaterials(g);
+    const yaw = i===0 ? 0.34 : -0.34;
+    const layout=makeSquadWrapper(g, squadParent, SQUAD_X[i], -0.06, yaw);
     const p=grabParts(g);
-    if(p.topsMat && p.topsMat.map){ p.topsMat.map=p.topsMat.map.clone(); p.topsMat.map.needsUpdate=true; }
-    if(p.bottomsMat && p.bottomsMat.map){ p.bottomsMat.map=p.bottomsMat.map.clone(); p.bottomsMat.map.needsUpdate=true; p.shortsTex=p.bottomsMat.map; }
+    if(p.topsMat && p.topsMat.map){ p.topsMat.map=cloneTextureWithOwnImage(p.topsMat.map); p.topsMat.needsUpdate=true; }
+    if(p.bottomsMat && p.bottomsMat.map){ p.bottomsMat.map=cloneTextureWithOwnImage(p.bottomsMat.map); p.bottomsMat.needsUpdate=true; p.shortsTex=p.bottomsMat.map; }
     p.mixer=new THREE.AnimationMixer(g);
     p.idle=p.mixer.clipAction(idleAction.getClip()); p.idle.play();
-    p.kit=i; p.num=''; p.name=''; p.tx=SQUAD_X[i]; p.trot=g.rotation.y;
+    p.layout=layout; p.kit=i; p.num=''; p.name=''; p.tx=SQUAD_X[i]; p.trot=yaw;
     PLAYERS[i]=p;
   });
-  PLAYERS.forEach((p,i)=>{ if(p && !p.kit && p.kit!==0) p.kit=i; });
   PLAYERS[0].kit=2; PLAYERS[1].kit=0; PLAYERS[2].kit=1;
-  PLAYERS[1].tx=SQUAD_X[1]; PLAYERS[1].trot=0;
+  PLAYERS[1].tx=0; PLAYERS[1].trot=0;
   squadUI();
 }
-/* the squad carousel: the selected player takes the centre slot and the others slide
-   to the wings. Moving the players instead of the camera keeps the existing phone
-   framing exact, and the slide reads as a camera move. */
-/* the slide, in one place so a headless render can step it without rAF */
-function squadStep(dt){
-  PLAYERS.forEach(p=>{ if(!p) return; const g=p.group;
-    if(typeof p.tx==='number') g.position.x += (p.tx-g.position.x)*Math.min(1, dt*6.5);
-    if(typeof p.trot==='number') g.rotation.y += (p.trot-g.rotation.y)*Math.min(1, dt*6.5);
+/* the slide is a time-based tween with a sampler that can be stepped by hand, so a
+   headless render (?tick=1) can prove the settled layout without rAF */
+const SQUAD_TWEEN_MS=460;
+let squadTween=null;
+function slotPlayer(i, now){
+  now = (typeof now==='number') ? now : performance.now();
+  const items=[];
+  PLAYERS.forEach((p,k)=>{ if(!p || !p.layout) return;
+    const slot=((k-i+1)%3+3)%3;
+    const toX=SQUAD_X[slot], toYaw = slot===1 ? 0 : (slot===0 ? 0.34 : -0.34);
+    p.tx=toX; p.trot=toYaw;
+    items.push({p, fromX:p.layout.position.x, fromYaw:p.layout.rotation.y, toX, toYaw});
   });
+  squadTween={start:now, duration:SQUAD_TWEEN_MS, items};
+  sampleSquadTween(0);
 }
-function slotPlayer(i){
-  PLAYERS.forEach((p,k)=>{ if(!p) return;
-    const slot=((k-i+1)%3+3)%3;               // 0 = left wing, 1 = centre, 2 = right wing
-    p.tx = SQUAD_X[slot];
-    p.trot = slot===1 ? 0 : (slot===0 ? 0.34 : -0.34);
+function sampleSquadTween(elapsedMs){
+  if(!squadTween) return;
+  const raw=Math.min(1, Math.max(0, elapsedMs/squadTween.duration));
+  const t=raw*raw*(3-2*raw);
+  squadTween.items.forEach(it=>{
+    const l=it.p.layout;
+    l.position.x=it.fromX+(it.toX-it.fromX)*t;
+    l.rotation.y=it.fromYaw+(it.toYaw-it.fromYaw)*t;
   });
+  if(raw>=1) squadTween=null;
+}
+function updateSquadTween(now){
+  if(!squadTween) return;
+  sampleSquadTween((typeof now==='number'?now:performance.now())-squadTween.start);
 }
 function usePlayer(i){
   if(i===activeIdx || !PLAYERS[i]) return;
@@ -1733,7 +1780,19 @@ function squadUI(){
     if(i>=0) usePlayer(i);
   }, {passive:true});
 })();
-(function trySquad(n){ if(window.__stageReady && mixamoPlayer && idleAction && !PLAYERS.length){ try{ buildSquad(); const _sq=(location.search.match(/squad=(\d)/)||[])[1]; if(_sq!==undefined) setTimeout(()=>usePlayer(parseInt(_sq)),500); const _tk=(location.search.match(/tick=(\d+)/)||[])[1]; if(_tk) setTimeout(()=>{ for(let i=0;i<+_tk;i++) squadStep(1/60); },800); }catch(e){ console.warn('squad failed',e); } } else if(n<60 && !PLAYERS.length){ setTimeout(()=>trySquad(n+1),150); } })(0);
+(function trySquad(n){
+  if(window.__stageReady && mixamoPlayer && idleAction && !PLAYERS.length){
+    try{
+      buildSquad();
+      const _sq=(location.search.match(/squad=(\d)/)||[])[1];
+      if(_sq!==undefined) setTimeout(()=>usePlayer(parseInt(_sq)),400);
+      const _kt=(location.search.match(/kit=(\d)/)||[])[1];
+      if(_kt) setTimeout(()=>{ state.kit=parseInt(_kt); if(PLAYERS[activeIdx]) PLAYERS[activeIdx].kit=state.kit; rebuildKit(); },800);
+      const _tk=(location.search.match(/tick=(\d+)/)||[])[1];
+      if(_tk) setTimeout(()=>{ sampleSquadTween(SQUAD_TWEEN_MS*2); },900);
+    }catch(e){ console.warn('squad failed',e); }
+  } else if(n<60 && !PLAYERS.length){ setTimeout(()=>trySquad(n+1),150); }
+})(0);
 
 /* ================= UI: legends ================= */
 const strip = document.getElementById('legendStrip');
@@ -1788,7 +1847,7 @@ SIZES.forEach(s=>{
 const swEl = document.getElementById('swatches');
 KITS.forEach((k,i)=>{
   const b=document.createElement('button'); b.className='sw'+(i===0?' on':''); b.style.background=k.c; b.title = state.lang==='ar'?k.ar:k.en;
-  b.onclick=()=>{ state.kit=i; document.querySelectorAll('.sw').forEach((x,j)=>x.classList.toggle('on',j===i)); rebuildKit(); };
+  b.onclick=()=>{ state.kit=i; if(typeof PLAYERS!=='undefined' && PLAYERS[activeIdx]) PLAYERS[activeIdx].kit=i; document.querySelectorAll('.sw').forEach((x,j)=>x.classList.toggle('on',j===i)); rebuildKit(); };
   swEl.appendChild(b);
 });
 /* ---------- kit mode: generic RED CLUB identity vs a real store photo ---------- */
