@@ -1706,12 +1706,28 @@ function withPlayer(p, fn){
     state.kit=save.kit; window.__instantSwap=prevSwap;
   }
 }
+/* the greeting and kick clips live on the hero's mixer only, so a selected clone
+   used to ignore both buttons. Each player gets the same clips on its own mixer,
+   plus its own finished handler so it settles back into its own idle. */
+function wirePlayerActions(p){
+  if(!p || !p.mixer) return;
+  if(waveAction) p.wave=p.mixer.clipAction(waveAction.getClip());
+  if(kickAction) p.kick=p.mixer.clipAction(kickAction.getClip());
+  p.mixer.addEventListener('finished', e=>{
+    if(e.action!==p.wave && e.action!==p.kick) return;
+    if(e.action===p.wave && waveHold) return;
+    p.idle.reset(); p.idle.enabled=true; p.idle.setEffectiveTimeScale(1); p.idle.setEffectiveWeight(1); p.idle.play();
+    e.action.crossFadeTo(p.idle, .3, false);
+    if(PLAYERS[activeIdx]===p) currentAction=p.idle;
+  });
+}
 function buildSquad(){
   const heroModel=mixamoPlayer, squadParent=heroModel.parent||scene;
   const heroLayout=makeSquadWrapper(heroModel, squadParent, 0, 0, 0);
   const hero=grabParts(heroModel);
   hero.layout=heroLayout; hero.mixer=mixer; hero.idle=idleAction; hero.kit=state.kit;
   hero.tx=0; hero.trot=0;
+  hero.wave=waveAction; hero.kick=kickAction;
   PLAYERS[1]=hero;
   /* paint the hero too, so its kit index and its atlas cannot drift apart */
   withPlayer(hero, ()=>{ applyKitTint(); if(CHAR===CHARS.shannon) drawShannonKit(); makeBackPatch(); makeChestPatch(); });
@@ -1728,6 +1744,7 @@ function buildSquad(){
     if(p.bottomsMat && p.bottomsMat.map){ p.bottomsMat.map=cloneTextureWithOwnImage(p.bottomsMat.map); p.bottomsMat.needsUpdate=true; p.shortsTex=p.bottomsMat.map; }
     p.mixer=new THREE.AnimationMixer(g);
     p.idle=p.mixer.clipAction(idleAction.getClip()); p.idle.play();
+    wirePlayerActions(p);
     p.layout=layout; p.num=''; p.name=''; p.tx=SQUAD_X[i]; p.trot=yaw;
     p.kit = i===0 ? 2 : 1;
     PLAYERS[i]=p;
@@ -1779,13 +1796,17 @@ function updateSquadTween(now){
 function usePlayer(i){
   if(i===activeIdx || !PLAYERS[i]) return;
   PLAYERS[activeIdx].kit=state.kit;
+  /* the hero's greeting/kick actions are the originals: keep them on the hero so
+     coming back to him does not leave the two buttons dead */
+  if(!PLAYERS[activeIdx].wave && waveAction) PLAYERS[activeIdx].wave=waveAction;
+  if(!PLAYERS[activeIdx].kick && kickAction) PLAYERS[activeIdx].kick=kickAction;
   activeIdx=i;
   const p=PLAYERS[i];
   mixamoPlayer=p.group; mixer=p.mixer;
   topsObj=p.topsObj; topsMat=p.topsMat; bottomsMat=p.bottomsMat;
   socksMat=p.socksMat; shortsTex=p.shortsTex;
   backPatch=p.backPatch; chestPatch=p.chestPatch;
-  idleAction=p.idle; waveAction=null; passAction=null; kickAction=null;
+  idleAction=p.idle; waveAction=p.wave||null; passAction=null; kickAction=p.kick||null;
   currentAction=p.idle; waveHold=false;
   state.kit=p.kit;
   document.querySelectorAll('.sw').forEach((x,j)=>x.classList.toggle('on', j===p.kit));
@@ -1842,6 +1863,14 @@ function squadUI(){
       const _kt=(location.search.match(/kit=(\d)/)||[])[1];
       if(_kt) setTimeout(()=>{ state.kit=parseInt(_kt); if(PLAYERS[activeIdx]) PLAYERS[activeIdx].kit=state.kit; rebuildKit();
       },800);
+      /* ?wtest=1 taps the greeting and reports whether the selected player moved */
+      if(location.search.includes('wtest=1')) setTimeout(()=>{
+        try{
+          const b=document.getElementById('waveBtn'); if(b) b.click();
+          const p=PLAYERS[activeIdx];
+          document.title='WAVE active='+activeIdx+' hasAction='+!!(p&&p.wave)+' running='+!!(p&&p.wave&&p.wave.isRunning());
+        }catch(e){ document.title='WAVE ERR '+e.message; }
+      }, 1500);
       const _tk=(location.search.match(/tick=(\d+)/)||[])[1];
       if(_tk) setTimeout(()=>{ sampleSquadTween(SQUAD_TWEEN_MS*2); },900);
     }catch(e){ console.warn('squad failed',e); }
