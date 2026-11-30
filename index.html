@@ -917,6 +917,13 @@ function repackShirtUV(geo){
 /* the one asset to swap when the real store photos arrive */
 const PHOTO_KIT = { src:'kit-photo-rm.webp', ar:'صورة تيشيرت حقيقية — اختبار', en:'Real store photo — test',
                     trim:'#F2F2F2', shorts:'#14151C', socks:'#14151C' };
+/* sample kits: real shirts photographed by a supplier, dropped in as a demo of the
+   pipeline. The photos belong to that shop - they are placeholders, not licensed art. */
+const SAMPLE_KITS = [
+  { file:'kit-sample-egypt.webp',   ar:'مصر',    en:'Egypt' },
+  { file:'kit-sample-zamalek.webp', ar:'الزمالك', en:'Zamalek' },
+  { file:'kit-sample-ahly.webp',    ar:'الأهلي',  en:'Al Ahly' },
+];
 const photoKit = { on:false, img:null, base:'#15151b' };
 function loadPhotoKit(src){
   if(!src) return Promise.resolve(null);
@@ -1145,6 +1152,12 @@ function paintKitCards(){
     const b=document.getElementById('kPhoto');
     if(b) b.innerHTML='<img alt="" src="'+shirtThumb(photoKit.img,[0,0,photoKit.img.width,photoKit.img.height],152,172)+'"><span>'+(state.lang==='ar'?'صورة تيشيرت حقيقي':'Real shirt photo')+'</span>';
   }
+  SAMPLE_KITS.forEach((s,i)=>{
+    const b=document.getElementById('kSample'+i);
+    if(!b) return;
+    const sp=b.querySelector('span:last-child');
+    if(sp) sp.textContent = state.lang==='ar'? s.ar : s.en;
+  });
   const up=document.getElementById('kUpload');
   if(up) up.innerHTML='<span class="plus">+</span><span>'+(state.lang==='ar'?'ارفع صورة':'Upload a photo')+'</span>';
 }
@@ -1293,7 +1306,7 @@ gltfLoader.load(CHAR.file, (g)=>{
   mixamoPlayer = g.scene;
   const bb = new THREE.Box3().setFromObject(mixamoPlayer);
   const h = bb.max.y - bb.min.y;
-  const sc = 1.78/h; mixamoPlayer.scale.setScalar(sc);
+  const sc = 1.86/h; mixamoPlayer.scale.setScalar(sc);
   const bb2 = new THREE.Box3().setFromObject(mixamoPlayer);
   mixamoPlayer.position.y = .8 - bb2.min.y;
   mixamoPlayer.traverse(o=>{ if(o.isMesh){ o.castShadow=true; }
@@ -1575,6 +1588,7 @@ function setPhotoMode(on, src){
   photoKit.on=!!on;
   _photoBtn.classList.toggle('on',!!on); _photoBtn.setAttribute('aria-pressed',String(!!on));
   _redBtn.classList.toggle('on',!on); _redBtn.setAttribute('aria-pressed',String(!on));
+  document.querySelectorAll('[id^=kSample]').forEach(c=>{ c.classList.remove('on'); c.setAttribute('aria-pressed','false'); });
   if(!on){ rebuildKit(); return; }
   loadPhotoKit(src || PHOTO_KIT.src).then(im=>{
     if(!im){ toast('الصورة مش موجودة'); return; }
@@ -1591,6 +1605,31 @@ document.getElementById('kFile').onchange=e=>{
   rd.onload=()=>{ const im=new Image(); im.onload=()=>{ photoKit.img=im; photoKit.base=dominantColour(im); setPhotoMode(true, im.src); toast('الصورة اتحطت على اللاعب'); }; im.src=rd.result; };
   rd.readAsDataURL(f);
 };
+/* ---------- sample kit cards: extra photo kits from a supplier, demo only ---------- */
+function markKitCard(el){
+  document.querySelectorAll('#kitRow .kc').forEach(c=>{
+    const on = (c===el);
+    c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on));
+  });
+}
+(function buildSampleCards(){
+  const row=document.getElementById('kitRow'), up=document.getElementById('kPhoto');
+  if(!row||!up) return;
+  SAMPLE_KITS.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.className='kc'; b.id='kSample'+i; b.setAttribute('aria-pressed','false');
+    const label=()=> state.lang==='ar'? s.ar : s.en;
+    b.innerHTML='<span class="plus">+</span><span>'+label()+'</span>';
+    row.insertBefore(b, up);
+    const im=new Image();
+    im.onload=()=>{ try{ b.innerHTML='<img alt="" src="'+shirtThumb(im,[0,0,im.width,im.height],152,172)+'"><span>'+label()+'</span>'; }catch(e){} };
+    im.src=s.file;
+    b.onclick=()=>{ setPhotoMode(true, s.file); markKitCard(b); };
+  });
+  /* ?sample=N applies one of them at load, handy for a quick look and for screenshots */
+  const smp=(location.search.match(/[?&]sample=(\d+)/)||[])[1];
+  if(smp!=null){ const b=document.getElementById('kSample'+smp); if(b) setTimeout(()=>b.click(), 1200); }
+})();
 /* separate debounces: one shared timer dropped the number when the name was typed
    within 350ms of it, and the order went out with the season default instead */
 let custTimer, numTimer;
