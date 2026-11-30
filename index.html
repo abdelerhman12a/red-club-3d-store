@@ -31,6 +31,9 @@ h1,h2,h3,.hfont{font-family:'Cairo',sans-serif}
 #orderBtn::after{content:'';position:absolute;inset:0;transform:translateX(-120%) skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.26),transparent);animation:ctaSheen 5.2s ease-in-out infinite;pointer-events:none}
 @keyframes ctaSheen{0%,78%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(140%) skewX(-20deg)}}
 .confetti{position:fixed;top:-12px;width:7px;height:14px;z-index:60;pointer-events:none;border-radius:1px}
+#kitRow{display:flex;gap:6px;margin:0 0 8px}
+.kc{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);color:#D8D8E0;font:600 11.5px Cairo,Arial;padding:7px 4px;border-radius:9px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc.on{background:rgba(212,175,55,.18);border-color:rgba(212,175,55,.75);color:#F6E7AE}
 #sumLine{font:600 11px Cairo,Arial;color:#B8B8C0;text-align:center;margin:2px 0 6px;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #specLine{font:600 10.5px Cairo,Arial;white-space:nowrap;color:rgba(255,255,255,.62);margin-top:2px;text-align:center}
 @media (min-width:1280px){
@@ -232,6 +235,12 @@ body.lite #liteBadge{display:block}
 <div class="hud" id="productBar">
   <div id="dock">
     <div id="dockTop"><div id="swatches"></div><div id="sizes"></div></div>
+    <div id="kitRow">
+      <button class="kc on" id="kRedClub" aria-pressed="true">هوية RED CLUB</button>
+      <button class="kc" id="kPhoto" aria-pressed="false">صورة تيشيرت حقيقي</button>
+      <button class="kc" id="kUpload">ارفع صورة</button>
+      <input type="file" id="kFile" accept="image/*" hidden>
+    </div>
     <div id="custRow">
       <input id="custName" maxlength="12" data-i18n-ph="namePh" placeholder="اسمك على الضهر">
       <input id="custNum" maxlength="2" inputmode="numeric" placeholder="00">
@@ -646,88 +655,235 @@ function getClothNormal(){
   clothNormalTex.wrapS=clothNormalTex.wrapT=THREE.RepeatWrapping; clothNormalTex.repeat.set(4,4);
   return clothNormalTex;
 }
+/* ================= Kit pipeline: real product photo -> 3D shirt =================
+   The shirt mesh's own atlas is repacked into fixed rects (front panel, back panel,
+   both sleeves) so a flat store photo can be mapped straight onto the player.
+   Swapping the mockup photo later = change PHOTO_KIT.src (one asset, one line). */
+const ATLAS = {
+  front:  {x:0.000, y:0.000, w:0.484, h:0.605},
+  back:   {x:0.516, y:0.000, w:0.484, h:0.605},
+  sleeveR:{x:0.000, y:0.625, w:0.312, h:0.375},
+  sleeveL:{x:0.344, y:0.625, w:0.312, h:0.375},
+  misc:   {x:0.688, y:0.625, w:0.312, h:0.375}
+};
+const SHIRT_ISL = { front:{u:[0,0.36],v:[0.13,0.56]}, back:{u:[0.39,0.71],v:[0.60,1.0]},
+                    sr:{u:[0.27,0.48],v:[0.36,0.65]}, sl:{u:[0.79,0.99],v:[0.53,0.82]} };
+function repackShirtUV(geo){
+  if(!geo || geo.userData.__packed) return;
+  const uv=geo.attributes.uv, pos=geo.attributes.position; if(!uv||!pos) return;
+  const n=uv.count, cls=new Array(n), B={};
+  for(let i=0;i<n;i++){
+    const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+    const k=(x>0.30)?'sr':(x<-0.30)?'sl':(z>=0?'front':'back');
+    cls[i]=k;
+    const b=B[k]||(B[k]={y0:1e9,y1:-1e9,z0:1e9,z1:-1e9});
+    b.y0=Math.min(b.y0,y); b.y1=Math.max(b.y1,y); b.z0=Math.min(b.z0,z); b.z1=Math.max(b.z1,z);
+  }
+  const N=v=>Math.max(1e-5,v);
+  for(let i=0;i<n;i++){
+    const k=cls[i], b=B[k]; if(!b) continue;
+    const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+    let a=0.5, t=(y-b.y0)/N(b.y1-b.y0);
+    if(k==='front') a=0.5+Math.atan2(x, Math.max(0.004,z))/Math.PI;
+    else if(k==='back') a=0.5-Math.atan2(x, Math.max(0.004,-z))/Math.PI;
+    else a=(z-b.z0)/N(b.z1-b.z0);
+    a=Math.min(1,Math.max(0,a)); t=Math.min(1,Math.max(0,t));
+    const R=ATLAS[k]||ATLAS.misc;
+    uv.setXY(i, R.x+a*R.w, R.y+(1-t)*R.h);
+  }
+  uv.needsUpdate=true; geo.userData.__packed=true;
+}
+/* the one asset to swap when the real store photos arrive */
+const PHOTO_KIT = { src:'kit-photo-rm.webp', ar:'صورة تيشيرت حقيقية — اختبار', en:'Real store photo — test',
+                    trim:'#F2F2F2', shorts:'#14151C', socks:'#14151C' };
+const photoKit = { on:false, img:null, base:'#15151b' };
+function loadPhotoKit(src){
+  if(!src) return Promise.resolve(null);
+  return new Promise(res=>{
+    const im=new Image(); im.crossOrigin='anonymous';
+    im.onload=()=>{ photoKit.img=im; photoKit.base=dominantColour(im); photoKit.collar=dominantColour(im,{x0:0.40,y0:0.02,x1:0.60,y1:0.09}); photoKit.sleeve=dominantColour(im,{x0:0.12,y0:0.18,x1:0.28,y1:0.42}); res(im); };
+    im.onerror=()=>{ console.warn('photo kit failed', src); res(null); };
+    im.src=src;
+  });
+}
+function dominantColour(img, box){
+  try{
+    const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d');
+    x.drawImage(img,0,0,64,64);
+    const b=box||{x0:0.32,y0:0.30,x1:0.68,y1:0.62};
+    const d=x.getImageData(Math.round(b.x0*64),Math.round(b.y0*64),Math.max(2,Math.round((b.x1-b.x0)*64)),Math.max(2,Math.round((b.y1-b.y0)*64))).data;
+    const px=[];
+    for(let i=0;i<d.length;i+=4){ if(d[i+3]<210) continue; px.push([d[i],d[i+1],d[i+2],0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]]); }
+    if(!px.length) return '#15151b';
+    px.sort((a,b)=>a[3]-b[3]);
+    const take=px.slice(0,Math.max(1,Math.round(px.length*0.45)));
+    let r=0,g=0,b2=0;
+    take.forEach(p=>{ r+=p[0]; g+=p[1]; b2+=p[2]; });
+    return `rgb(${Math.round(r/take.length)},${Math.round(g/take.length)},${Math.round(b2/take.length)})`;
+  }catch(e){ return '#15151b'; }
+}
+function drawCover(x,img,R,S){
+  const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
+  const ia=img.width/img.height, ra=rw/rh;
+  let sw=img.width, sh=img.height, sx=0, sy=0;
+  if(ia>ra){ sw=img.height*ra; sx=(img.width-sw)/2; } else { sh=img.width/ra; sy=(img.height-sh)/2; }
+  x.drawImage(img, sx,sy,sw,sh, rx,ry,rw,rh);
+}
+function paintFabric(x,rx,ry,rw,rh,spec){
+  const g=x.createLinearGradient(0,ry,0,ry+rh);
+  g.addColorStop(0,spec.base); g.addColorStop(1,spec.baseDark||spec.base);
+  x.fillStyle=g; x.fillRect(rx,ry,rw,rh);
+  const era=spec.era|0;
+  if(era===0){
+    x.globalAlpha=.10; x.fillStyle='#000';
+    for(let i=0;i<rw;i+=rw/14) x.fillRect(rx+i,ry,rw/28,rh);
+    x.globalAlpha=.07; x.fillStyle='#fff';
+    for(let i=rw/28;i<rw;i+=rw/14) x.fillRect(rx+i,ry,rw/80,rh);
+  } else if(era===1){
+    x.save(); x.globalAlpha=.11; x.fillStyle='#000'; x.translate(rx+rw/2,ry+rh/2); x.rotate(-Math.PI/5);
+    for(let i=-rw*1.4;i<rw*1.4;i+=rw/8) x.fillRect(i,-rh,rh/16,rh*2);
+    x.globalAlpha=.08; x.fillStyle='#D4AF37';
+    for(let i=-rw*1.4+rh/16;i<rw*1.4;i+=rw/8) x.fillRect(i,-rh,rh/80,rh*2);
+    x.restore();
+  } else {
+    x.globalAlpha=.06; x.fillStyle='#fff';
+    for(let yy=0;yy<rh;yy+=14){ for(let xx=(yy/14%2)*7;xx<rw;xx+=14){ x.fillRect(rx+xx,ry+yy,2,2); } }
+  }
+  x.globalAlpha=1;
+}
+function paintDesignFront(x,R,S,spec){
+  const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
+  x.save(); x.beginPath(); x.rect(rx,ry,rw,rh); x.clip();
+  paintFabric(x,rx,ry,rw,rh,spec);
+  // V-neck collar: white band with gold pinline
+  x.lineCap='round';
+  x.strokeStyle=spec.collar||'#FFFFFF'; x.lineWidth=rw*0.058;
+  x.beginPath(); x.moveTo(rx+rw*0.27,ry+rh*0.004); x.lineTo(rx+rw*0.5,ry+rh*0.082); x.lineTo(rx+rw*0.73,ry+rh*0.004); x.stroke();
+  x.strokeStyle='#D4AF37'; x.lineWidth=rw*0.013;
+  x.beginPath(); x.moveTo(rx+rw*0.278,ry+rh*0.022); x.lineTo(rx+rw*0.5,ry+rh*0.101); x.lineTo(rx+rw*0.722,ry+rh*0.022); x.stroke();
+  // crest on the wearer's left chest
+  x.save(); x.translate(rx+rw*0.74, ry+rh*0.205); x.scale(rw/520,rw/520);
+  x.beginPath(); x.moveTo(-26,-30); x.lineTo(26,-30); x.lineTo(26,6); x.quadraticCurveTo(26,32,0,44);
+  x.quadraticCurveTo(-26,32,-26,6); x.closePath();
+  x.fillStyle='#5E0714'; x.fill(); x.lineWidth=5; x.strokeStyle='#D4AF37'; x.stroke();
+  x.fillStyle='#D4AF37'; x.font='900 30px Cairo, Arial'; x.textAlign='center'; x.fillText('\u2605',0,14);
+  x.restore();
+  // chest sponsor
+  x.fillStyle=spec.print||'#D4AF37'; x.textAlign='center';
+  x.font='900 '+Math.round(rw*0.115)+'px Cairo, Arial';
+  try{ x.letterSpacing=(rw*0.012)+'px'; }catch(e){}
+  x.fillText('RED CLUB', rx+rw*0.5, ry+rh*0.42);
+  try{ x.letterSpacing='0px'; }catch(e){}
+  x.restore();
+}
+function paintDesignBack(x,R,S,spec){
+  const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
+  x.save(); x.beginPath(); x.rect(rx,ry,rw,rh); x.clip();
+  paintFabric(x,rx,ry,rw,rh,spec);
+  x.textAlign='center'; x.fillStyle=spec.print||'#FFFFFF';
+  if(spec.name){
+    x.font='900 '+Math.round(rw*0.105)+'px Cairo, Arial';
+    x.fillText(spec.name, rx+rw*0.5, ry+rh*0.19);
+  }
+  x.save();
+  x.font='900 '+Math.round(rw*0.44)+'px Cairo, Arial';
+  x.lineJoin='round'; x.lineWidth=rw*0.020; x.strokeStyle='#D4AF37';
+  x.shadowColor='rgba(0,0,0,.45)'; x.shadowBlur=8; x.shadowOffsetY=5;
+  x.strokeText(spec.num, rx+rw*0.5, ry+rh*0.79);
+  x.shadowColor='transparent'; x.fillStyle=spec.print||'#FFFFFF';
+  x.fillText(spec.num, rx+rw*0.5, ry+rh*0.79);
+  x.restore();
+  x.restore();
+}
+function paintPhotoPrint(x,R,S,spec){
+  const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
+  x.save(); x.beginPath(); x.rect(rx,ry,rw,rh); x.clip();
+  x.textAlign='center'; x.fillStyle=spec.print||'#FFFFFF';
+  if(spec.name){
+    x.font='900 '+Math.round(rw*0.10)+'px Cairo, Arial';
+    x.lineWidth=rw*0.012; x.strokeStyle='rgba(0,0,0,.55)'; x.lineJoin='round';
+    x.strokeText(spec.name, rx+rw*0.5, ry+rh*0.17);
+    x.fillText(spec.name, rx+rw*0.5, ry+rh*0.17);
+  }
+  x.font='900 '+Math.round(rw*0.40)+'px Cairo, Arial';
+  x.lineWidth=rw*0.018; x.strokeStyle='rgba(0,0,0,.55)';
+  x.strokeText(spec.num, rx+rw*0.5, ry+rh*0.76);
+  x.fillText(spec.num, rx+rw*0.5, ry+rh*0.76);
+  x.restore();
+}
+function buildKitAtlas(spec){
+  const S=2048;
+  const c=document.createElement('canvas'); c.width=c.height=S; const x=c.getContext('2d');
+  x.fillStyle=spec.base||'#1b1b22'; x.fillRect(0,0,S,S);
+  const FR=ATLAS.front, BK=ATLAS.back, SR=ATLAS.sleeveR, SL=ATLAS.sleeveL, MI=ATLAS.misc;
+  if(spec.img){
+    drawCover(x, spec.img, FR, S);
+    drawCover(x, spec.img, BK, S);
+    paintPhotoPrint(x, BK, S, spec);
+  } else {
+    paintDesignFront(x, FR, S, spec);
+    paintDesignBack(x, BK, S, spec);
+  }
+  // sleeves: fabric tube, short-sleeve cut, hem band
+  [SR,SL].forEach(R=>{
+    const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
+    x.save(); x.beginPath(); x.rect(rx,ry,rw,rh); x.clip();
+    x.fillStyle=spec.sleeve||spec.base; x.fillRect(rx,ry,rw,rh);
+    const gs=x.createLinearGradient(rx,0,rx+rw,0);
+    gs.addColorStop(0,'rgba(0,0,0,.34)'); gs.addColorStop(.42,'rgba(255,255,255,.07)'); gs.addColorStop(1,'rgba(0,0,0,.40)');
+    x.fillStyle=gs; x.fillRect(rx,ry,rw,rh);
+    if(spec.stripe){
+      x.fillStyle=spec.stripe;
+      for(let k=0;k<3;k++){ x.fillRect(rx+rw*(0.16+k*0.10), ry, rw*0.035, rh*0.52); }
+    }
+    const cut=ry+rh*0.46;
+    x.fillStyle=spec.trim||'#FFFFFF'; x.fillRect(rx, cut-rh*0.022, rw, rh*0.022);
+    x.fillStyle=spec.skin||'#8a5a3b'; x.fillRect(rx, cut, rw, rh-(cut-ry));
+    const gk=x.createLinearGradient(rx,0,rx+rw,0);
+    gk.addColorStop(0,'rgba(0,0,0,.30)'); gk.addColorStop(.45,'rgba(255,255,255,.05)'); gk.addColorStop(1,'rgba(0,0,0,.36)');
+    x.fillStyle=gk; x.fillRect(rx, cut, rw, rh-(cut-ry));
+    x.restore();
+  });
+  x.fillStyle=spec.collar||spec.trim||'#FFFFFF'; x.fillRect(MI.x*S,MI.y*S,MI.w*S,MI.h*S);
+  return c;
+}
 function drawShannonKit(){
   if(!topsMat || CHAR!==CHARS.shannon) return;
   const lg=LEGENDS[state.legend], kit=KITS[state.kit];
-  const base = kit.c;
-  const trim = kit.trim, tx = kit.tx || kit.trim;
-  const num = state.num || lg.num, nm = (state.name||'').toUpperCase();
-  const c=document.createElement('canvas'); c.width=c.height=1024; const x=c.getContext('2d');
-  // crimson base with vertical gradient + jacquard tonal stripes
-  const dk=(kit.id==='home')?'#7A0719':new THREE.Color(base).multiplyScalar(.72).getStyle();
-  const g=x.createLinearGradient(0,0,0,1024); g.addColorStop(0,base); g.addColorStop(1,dk);
-  x.fillStyle=g; x.fillRect(0,0,1024,1024);
-  const era=state.legend|0; // 0=2008 classic stripes, 1=2013 sublimated diagonal, 2=2020 modern tonal
-  if(era===0){
-    x.globalAlpha=.08; x.fillStyle='#000';
-    for(let i=0;i<1024;i+=52) x.fillRect(i,0,26,1024);
-    x.globalAlpha=.06; x.fillStyle='#FFF';
-    for(let i=26;i<1024;i+=52) x.fillRect(i,0,4,1024);
-  } else if(era===1){
-    x.save(); x.globalAlpha=.10; x.fillStyle='#000'; x.translate(512,512); x.rotate(-Math.PI/5);
-    for(let i=-1200;i<1200;i+=90) x.fillRect(i,-1400,38,2800);
-    x.globalAlpha=.07; x.fillStyle='#D4AF37'; for(let i=-1200+38;i<1200;i+=90) x.fillRect(i,-1400,3,2800); x.restore();
-    const gh=x.createLinearGradient(0,0,0,1024); gh.addColorStop(0,'rgba(0,0,0,0)'); gh.addColorStop(1,'rgba(40,0,8,.38)'); x.globalAlpha=1; x.fillStyle=gh; x.fillRect(0,0,1024,1024);
-  } else {
-    x.globalAlpha=.07; x.fillStyle='#FFF';
-    for(let yy=0;yy<1024;yy+=14) for(let xx=(yy/14%2)*7;xx<1024;xx+=14){ x.fillRect(xx,yy,2,2); }
-    x.globalAlpha=.10; x.fillStyle='#000'; for(let i=0;i<1024;i+=128) x.fillRect(i,0,3,1024);
+  const num=state.num||lg.num, nm=(state.name||'').toUpperCase();
+  const usePhoto = !!(photoKit.on && photoKit.img);
+  const base = usePhoto ? photoKit.base : kit.c;
+  const spec = {
+    img: usePhoto? photoKit.img : null,
+    base, baseDark: usePhoto? base : '#7A0719',
+    sleeve: usePhoto? (photoKit.sleeve||base) : base,
+    trim: usePhoto? PHOTO_KIT.trim : (kit.id==='home'? '#D4AF37' : kit.trim),
+    collar: usePhoto? (photoKit.collar||PHOTO_KIT.trim) : '#FFFFFF',
+    print: usePhoto? '#FFFFFF' : (kit.tx||'#D4AF37'),
+    stripe: (usePhoto && /black|أسود/i.test(PHOTO_KIT.src)) ? 'rgba(255,255,255,.85)' : null,
+    skin:'#c08a63', era: state.legend|0, num, name:nm
+  };
+  const canvas = buildKitAtlas(spec);
+  if(location.search.includes('atlas=1')){
+    let im0=document.getElementById('atlasimg');
+    if(!im0){ im0=document.createElement('img'); im0.id='atlasimg';
+      im0.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:9;background:#000'; document.body.appendChild(im0); }
+    im0.src=canvas.toDataURL('image/png');
   }
-  x.globalAlpha=.04; x.fillStyle='#000'; for(let y=0;y<1024;y+=4) x.fillRect(0,y,1024,1);
-  x.globalAlpha=1;
-  // sleeve cuff bands (narrow ends of the two sleeve UV islands, verified on UV map)
-  const cuffC=(kit.id==='obs'||kit.id==='home') ? '#D4AF37' : (kit.id==='away' ? '#A80C24' : '#FFFFFF');
-  x.fillStyle=cuffC;
-  x.fillRect(330,588,118,52);   // left sleeve cuff
-  x.fillRect(838,738,168,52);   // right sleeve cuff
-  x.fillStyle='#FFFFFF';
-  x.fillRect(330,588,118,10); x.fillRect(838,738,168,10);
-  // V-neck collar: white band with gold pinline
-  x.lineCap='round';
-  x.strokeStyle=(CHAR===CHARS.shannon && KITS[state.kit].id==='obs') ? '#D4AF37' : '#FFFFFF'; x.lineWidth=20;
-  if(era===1){ x.beginPath(); x.arc(172,208,40,.1*Math.PI,.9*Math.PI); x.stroke(); x.strokeStyle='#D4AF37'; x.lineWidth=4; x.beginPath(); x.arc(172,208,50,.12*Math.PI,.88*Math.PI); x.stroke(); }
-  else { x.beginPath(); x.moveTo(128,200); x.lineTo(172,250); x.lineTo(216,200); x.stroke();
-  x.strokeStyle='#D4AF37'; x.lineWidth=4;
-  x.beginPath(); x.moveTo(124,211); x.lineTo(172,263); x.lineTo(220,211); x.stroke(); }
-  // crest + star on the left chest (his left)
-  x.save(); x.translate(231,258); x.scale(.55,.55);
-  x.beginPath(); x.moveTo(-26,-28); x.lineTo(26,-28); x.lineTo(26,4); x.quadraticCurveTo(26,30,0,40); x.quadraticCurveTo(-26,30,-26,4); x.closePath();
-  x.fillStyle='#5E0714'; x.fill(); x.lineWidth=4; x.strokeStyle='#D4AF37'; x.stroke();
-  x.fillStyle='#D4AF37'; x.font='900 30px Cairo, Arial'; x.textAlign='center'; x.fillText('\u2605',0,12);
-  x.restore();
-  // chest sponsor
-  x.fillStyle=tx; x.textAlign='center'; x.font='900 32px Cairo, Arial';
-  try{ x.letterSpacing='6px'; }catch(e){}
-  x.fillText('RED CLUB', 172, 338);
-  try{ x.letterSpacing='0px'; }catch(e){}
-  // back name + number (name band of the back island is x-mirrored in UV space, number band is not)
-  x.fillStyle=tx;
-  if(nm){ x.font='900 30px Cairo, Arial'; x.fillText(nm, 569, 782); }
-  x.save(); x.font='900 135px Cairo, Arial'; x.lineJoin='round'; x.shadowColor='rgba(0,0,0,.4)'; x.shadowBlur=4; x.shadowOffsetY=3; x.lineWidth=7; x.strokeStyle='#D4AF37'; x.strokeText(num,569,912); x.shadowColor='transparent'; x.fillStyle=tx; x.fillText(num,569,912); x.restore();
-  const t=new THREE.CanvasTexture(c);
+  const t=new THREE.CanvasTexture(canvas);
   t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; t.flipY=false;
-  // dual-zone roughness: cloth .90, prints .32
-  const rc=document.createElement('canvas'); rc.width=rc.height=1024; const rx=rc.getContext('2d');
-  rx.fillStyle='rgb(226,226,226)'; rx.fillRect(0,0,1024,1024);
-  rx.fillStyle='rgb(97,97,97)'; rx.strokeStyle='rgb(97,97,97)'; rx.textAlign='center';
-  rx.font='900 32px Cairo, Arial'; try{ rx.letterSpacing='6px'; }catch(e){}
-  rx.fillText('RED CLUB',172,338);
-  try{ rx.letterSpacing='0px'; }catch(e){}
-  rx.save(); rx.translate(231,258); rx.scale(.55,.55);
-  rx.beginPath(); rx.moveTo(-26,-28); rx.lineTo(26,-28); rx.lineTo(26,4); rx.quadraticCurveTo(26,30,0,40); rx.quadraticCurveTo(-26,30,-26,4); rx.closePath(); rx.fill(); rx.restore();
-  if(nm){ rx.font='900 30px Cairo, Arial'; rx.fillText(nm,569,782); }
-  rx.font='900 135px Cairo, Arial'; rx.fillText(num,569,912);
-  rx.lineWidth=12; rx.lineCap='round';
-  rx.beginPath(); rx.moveTo(128,200); rx.lineTo(172,250); rx.lineTo(216,200); rx.stroke();
-  const rt=new THREE.CanvasTexture(rc); rt.flipY=false;
   const _prevMap=topsMat.map;
-  const _apply=()=>{ if(topsMat.map && topsMat.map!==t) topsMat.map.dispose(); if(topsMat.roughnessMap && topsMat.roughnessMap!==rt) topsMat.roughnessMap.dispose(); topsMat.map=t; topsMat.roughnessMap=rt; topsMat.needsUpdate=true; };
+  const _apply=()=>{
+    if(topsMat.map && topsMat.map!==t) topsMat.map.dispose();
+    topsMat.map=t; topsMat.roughness=usePhoto?.94:.88; topsMat.metalness=0; topsMat.normalScale.set(usePhoto?.32:.55, usePhoto?.32:.55); topsMat.sheen=usePhoto?.12:.28; topsMat.needsUpdate=true;
+  };
   if(!_prevMap || window.__instantSwap){ _apply(); }
   else {
     cancelAnimationFrame(topsMat._swapRaf); if(topsMat._pend){ topsMat._pend(); }
     topsMat.emissive=new THREE.Color(0xD4AF37); const t0=performance.now(); let done=false;
     topsMat._pend=()=>{ if(!done){ done=true; _apply(); } topsMat._pend=null; };
-    const step=now=>{ const pp=Math.min((now-t0)/380,1); topsMat.emissiveIntensity=Math.sin(pp*Math.PI)*.4; if(!done && pp>=.45){ done=true; _apply(); }
+    const step=now=>{ const pp=Math.min((now-t0)/380,1); topsMat.emissiveIntensity=Math.sin(pp*Math.PI)*.4;
+      if(!done && pp>=.45){ done=true; _apply(); }
       if(pp<1) topsMat._swapRaf=requestAnimationFrame(step); else { topsMat.emissiveIntensity=0; topsMat._pend=null; } };
     topsMat._swapRaf=requestAnimationFrame(step);
   }
@@ -758,7 +914,8 @@ function makeShortsTexture(kit){
 let shortsTex=null;
 function applyKitTint(){ keyPulse=1;
   if(!topsMat) return;
-  const kit=KITS[state.kit];
+  const kit=Object.assign({}, KITS[state.kit]);
+  if(photoKit.on){ kit.sh=PHOTO_KIT.shorts; kit.so=PHOTO_KIT.socks; }
   if(CHAR!==CHARS.shannon) topsMat.color.set(kit.c);
   if(CHAR===CHARS.shannon){
     if(shortsTex) shortsTex.dispose();
@@ -838,7 +995,8 @@ gltfLoader.load(CHAR.file, (g)=>{
       if(o.material){ o.material.envMapIntensity=.35; if(o.material.map) o.material.map.colorSpace=THREE.SRGBColorSpace; }
       if(o.name===CHAR.shirt){
         if(CHAR===CHARS.shannon){
-          topsMat=o.material=new THREE.MeshPhysicalMaterial({metalness:0, roughness:1, normalMap:getClothNormal(), normalScale:new THREE.Vector2(.85,.85), sheen:.35, sheenRoughness:.85, sheenColor:new THREE.Color('#e8b4bc'), envMapIntensity:.4});
+          repackShirtUV(o.geometry);
+          topsMat=o.material=new THREE.MeshPhysicalMaterial({metalness:0, roughness:.9, normalMap:getClothNormal(), normalScale:new THREE.Vector2(.55,.55), sheen:.28, sheenRoughness:.9, sheenColor:new THREE.Color('#d9d9d9'), envMapIntensity:.4});
         } else {
           topsMat=o.material=new THREE.MeshStandardMaterial({roughness:.75, metalness:.05});
         }
@@ -991,6 +1149,10 @@ function animate(){
   const dt = Math.min(clock.getDelta(), .1);
   const t = clock.elapsedTime;
   if(mixer) mixer.update(dt);
+  if(mixamoPlayer){
+    const want = (currentAction===waveAction)? .22 : 0;
+    mixamoPlayer.rotation.y += (want - mixamoPlayer.rotation.y) * Math.min(1, dt*3.5);
+  }
   if(mixer) updateBall(dt);
   // breathing idle for the fallback blocky player (hidden when Shannon is active)
   const br = Math.sin(t*1.6);
@@ -1008,7 +1170,7 @@ function animate(){
   controls.update();
   renderer.render(scene, camera);
 }
-document.getElementById('waveBtn').onclick = ()=>{ if(waveAction) playAction(waveAction,true); };
+document.getElementById('waveBtn').onclick = ()=>{ if(waveAction){ waveAction.timeScale=.82; playAction(waveAction,true,.32); } };
 document.getElementById('juggleBtn').onclick = ()=>{ if(passAction) playAction(passAction,true); };
 document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kickAction,true); };
 
@@ -1099,6 +1261,28 @@ KITS.forEach((k,i)=>{
   b.onclick=()=>{ state.kit=i; document.querySelectorAll('.sw').forEach((x,j)=>x.classList.toggle('on',j===i)); rebuildKit(); };
   swEl.appendChild(b);
 });
+/* ---------- kit mode: generic RED CLUB identity vs a real store photo ---------- */
+const _photoBtn=document.getElementById('kPhoto'), _redBtn=document.getElementById('kRedClub');
+function setPhotoMode(on, src){
+  photoKit.on=!!on;
+  _photoBtn.classList.toggle('on',!!on); _photoBtn.setAttribute('aria-pressed',String(!!on));
+  _redBtn.classList.toggle('on',!on); _redBtn.setAttribute('aria-pressed',String(!on));
+  if(!on){ rebuildKit(); return; }
+  loadPhotoKit(src || PHOTO_KIT.src).then(im=>{
+    if(!im){ toast('الصورة مش موجودة'); return; }
+    const paint=()=>{ window.__instantSwap=true; try{ rebuildKit(); applyKitTint(); }catch(e){} window.__instantSwap=false; };
+    paint(); setTimeout(paint, 600); setTimeout(paint, 1800);
+  });
+}
+_photoBtn.onclick=()=>setPhotoMode(true);
+_redBtn.onclick=()=>setPhotoMode(false);
+document.getElementById('kUpload').onclick=()=>document.getElementById('kFile').click();
+document.getElementById('kFile').onchange=e=>{
+  const f=e.target.files&&e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{ const im=new Image(); im.onload=()=>{ photoKit.img=im; photoKit.base=dominantColour(im); setPhotoMode(true, im.src); toast('الصورة اتحطت على اللاعب'); }; im.src=rd.result; };
+  rd.readAsDataURL(f);
+};
 let custTimer;
 document.getElementById('custName').oninput = e=>{ clearTimeout(custTimer); custTimer=setTimeout(()=>{ state.name=e.target.value.trim(); rebuildKit(); },350); };
 document.getElementById('custNum').oninput = e=>{ e.target.value=e.target.value.replace(/\D/g,'').slice(0,2); clearTimeout(custTimer); custTimer=setTimeout(()=>{ state.num=e.target.value; rebuildKit(); refreshInfo(); },350); };
@@ -1221,6 +1405,7 @@ const _qnum=(location.search.match(/num=(\d+)/)||[])[1]; if(_qnum) state.num=_qn
 const _ql=(location.search.match(/legend=(\d)/)||[])[1]; if(_ql){ state.legend=Math.min(LEGENDS.length-1,parseInt(_ql)); try{ rebuildKit(); refreshInfo(); }catch(e){} }
 const _qk=(location.search.match(/kit=(\d)/)||[])[1]; if(_qk){ state.kit=Math.min(KITS.length-1,parseInt(_qk)); rebuildKit(); }
 refreshInfo(); drawThumb();
+if(location.search.includes('photo=1')){ setPhotoMode(true); }
 if(SHOT){
   await new Promise(r=>{ const w=setInterval(()=>{ if(window.__ready){clearInterval(w);r()} },200); setTimeout(()=>{clearInterval(w);r()},60000); });
   const KT=(location.search.match(/t=([\d.]+)/)||[])[1];
