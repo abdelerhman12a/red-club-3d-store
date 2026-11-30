@@ -845,35 +845,32 @@ function repackShirtUV(geo){
      so the short-sleeve hem is a clean ring around the arm instead of a diagonal
      that follows world Y. */
   const AX={};
+  /* the arm axis must be the direction the ARM runs, not the world up axis: the
+     sleeve islands are authored on a T-pose arm, so the old "top 12% vs bottom 12%
+     by y" axis pointed across the tube and every constant-v cut sliced the sleeve
+     diagonally. Take the dominant principal direction of each island's own vertices
+     (a tube's longest direction is its axis) and point it away from the body. */
   ['sr','sl'].forEach(kk=>{
     const idx=[]; for(let i=0;i<n;i++) if(cls[i]===kk) idx.push(i);
     if(idx.length<8) return;
-    let ymax=-1e9, ymin=1e9;
-    idx.forEach(i=>{ const y=pos.getY(i); if(y>ymax)ymax=y; if(y<ymin)ymin=y; });
-    const band=Math.max(1e-5,ymax-ymin);
-    const hi=idx.filter(i=>pos.getY(i)>ymax-band*0.12), lo=idx.filter(i=>pos.getY(i)<ymin+band*0.12);
-    if(!hi.length||!lo.length) return;
     const avg=a=>{ const r=[0,0,0]; a.forEach(i=>{ r[0]+=pos.getX(i); r[1]+=pos.getY(i); r[2]+=pos.getZ(i); }); return r.map(v=>v/a.length); };
-    const P0=avg(hi), P1=avg(lo);
-    const A=[P1[0]-P0[0],P1[1]-P0[1],P1[2]-P0[2]]; const L=Math.hypot(A[0],A[1],A[2])||1;
-    const Ax=[A[0]/L,A[1]/L,A[2]/L];
-    const prs=idx.map(i=>(pos.getX(i)-P0[0])*Ax[0]+(pos.getY(i)-P0[1])*Ax[1]+(pos.getZ(i)-P0[2])*Ax[2]).sort((u,v)=>u-v);
-    const q=f=>prs[Math.min(prs.length-1,Math.max(0,Math.round(f*(prs.length-1))))];
-    const pmin=q(0.02), pmax=q(0.98);
-    AX[kk]={P0, A:Ax, min:pmin, max:pmax, span:Math.max(1e-5,pmax-pmin)};
-  });
-  /* the two sleeve islands are authored differently (the left one carries extra
-     shoulder geometry), so its own axis put the hem lower. Mirror the right arm's
-     axis onto the left so both sleeves cut at the same place. */
-  if(AX.sr){
-    const P0=[-AX.sr.P0[0],AX.sr.P0[1],AX.sr.P0[2]], A=[-AX.sr.A[0],AX.sr.A[1],AX.sr.A[2]];
-    const idx=[]; for(let i=0;i<n;i++) if(cls[i]==='sl') idx.push(i);
-    if(idx.length){
-      const prs=idx.map(i=>(pos.getX(i)-P0[0])*A[0]+(pos.getY(i)-P0[1])*A[1]+(pos.getZ(i)-P0[2])*A[2]).sort((u,v)=>u-v);
-      const q=f=>prs[Math.min(prs.length-1,Math.max(0,Math.round(f*(prs.length-1))))];
-      AX.sl={P0, A, min:q(0.02), max:q(0.98), span:Math.max(1e-5,q(0.98)-q(0.02))};
+    const C=avg(idx);
+    const M=[[0,0,0],[0,0,0],[0,0,0]];
+    idx.forEach(i=>{
+      const d=[pos.getX(i)-C[0], pos.getY(i)-C[1], pos.getZ(i)-C[2]];
+      for(let r=0;r<3;r++) for(let q2=0;q2<3;q2++) M[r][q2]+=d[r]*d[q2];
+    });
+    let A=[1,0,0];
+    for(let it=0;it<48;it++){
+      const w=[0,0,0];
+      for(let r=0;r<3;r++) for(let q2=0;q2<3;q2++) w[r]+=M[r][q2]*A[q2];
+      const L=Math.hypot(w[0],w[1],w[2])||1; A=[w[0]/L,w[1]/L,w[2]/L];
     }
-  }
+    if(A[0]*C[0]<0) A=[-A[0],-A[1],-A[2]];   // +A points from the shoulder toward the cuff
+    const prs=idx.map(i=>(pos.getX(i)-C[0])*A[0]+(pos.getY(i)-C[1])*A[1]+(pos.getZ(i)-C[2])*A[2]).sort((a,b)=>a-b);
+    const q=f=>prs[Math.min(prs.length-1,Math.max(0,Math.round(f*(prs.length-1))))];
+    AX[kk]={P0:C, A, min:q(0.02), max:q(0.98), span:Math.max(1e-5,q(0.98)-q(0.02))};
+  });
   const ARM_X=xHalf*0.93;
   for(let i=0;i<n;i++){
     const k=cls[i], b=B[k]; if(!b) continue;
@@ -1031,51 +1028,63 @@ function buildKitAtlas(spec){
     paintDesignBack(x, BK, S, spec);
   }
   // sleeves: fabric tube, short-sleeve cut, hem band
+  /* A short-sleeve hem is a ring around the arm. In the atlas the arm crosses each sleeve
+     island on its own diagonal, so the cut is a half-plane through the island centre whose
+     angle is tuned per island (HEM_ANG). Cutting at constant u or constant v left a wedge
+     of fabric down the outer arm and a slanted hem. */
+  /* A short-sleeve hem is a ring around the arm, and repackShirtUV() writes each
+     sleeve island's v as a linear function of the vertex's position along the arm
+     axis (v = R.y + (1-t)*R.h, t=0 at the shoulder cap, 1 at the cuff). So a
+     constant-v line in the island IS that ring: the hem is a plain horizontal cut,
+     with the shoulder end at the BOTTOM of the island and the cuff at the top. */
+  const HEM_T = 0.42;                 // hem position along the shoulder -> cuff axis
   [SR,SL].forEach(R=>{
     const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
+    const yCut = ry + (1-HEM_T)*rh;   // hem line in canvas y
     x.fillStyle=spec.sleeve||spec.base; x.fillRect(rx-8,ry-8,rw+16,rh+16);
     x.save(); x.beginPath(); x.rect(rx,ry,rw,rh); x.clip();
-    x.fillStyle=spec.sleeve||spec.base; x.fillRect(rx,ry,rw,rh);
-    const gs=x.createLinearGradient(rx,0,rx+rw,0);
-    gs.addColorStop(0,'rgba(0,0,0,.34)'); gs.addColorStop(.42,'rgba(255,255,255,.03)'); gs.addColorStop(1,'rgba(0,0,0,.40)');
-    x.fillStyle=gs; x.fillRect(rx,ry,rw,rh);
+    if(location.search.includes('vtest')){
+      /* DEBUG: encode the island's own uv into the texture (R=u, G=v, B=255, and the
+         shirt material is swapped for an unlit one) so the mapping can be decoded */
+      const iw=Math.max(2,Math.round(rw)), ih=Math.max(2,Math.round(rh));
+      const id=x.createImageData(iw,ih);
+      for(let yy=0;yy<ih;yy++){ for(let xx=0;xx<iw;xx++){
+        const i=(yy*iw+xx)*4;
+        const g=Math.round(255*yy/(ih-1));
+        id.data[i]=g; id.data[i+1]=g; id.data[i+2]=g; id.data[i+3]=255;
+      }}
+      x.putImageData(id, Math.round(rx), Math.round(ry));
+      x.restore(); return;
+    }
+    // fabric band: hem down to the shoulder end of the island
+    x.fillStyle=spec.sleeve||spec.base; x.fillRect(rx,yCut,rw,ry+rh-yCut+1);
+    // roundness of the tube: the wrap parameter maps to u on BOTH islands
+    const gk=x.createLinearGradient(rx,0,rx+rw,0);
+    gk.addColorStop(0,'rgba(0,0,0,.26)'); gk.addColorStop(.30,'rgba(255,255,255,.06)');
+    gk.addColorStop(.68,'rgba(0,0,0,.10)'); gk.addColorStop(1,'rgba(0,0,0,.30)');
+    x.fillStyle=gk; x.fillRect(rx,yCut,rw,ry+rh-yCut+1);
     if(spec.stripe){
       x.fillStyle=spec.stripe;
-      for(let k=0;k<3;k++){ x.fillRect(rx+rw*(0.16+k*0.10), ry, rw*0.035, rh*0.52); }
+      for(let k=0;k<3;k++){ x.fillRect(rx+rw*(0.18+k*0.12), yCut+rh*0.10, rw*0.04, (ry+rh-yCut)*0.8); }
     }
-    /* the two sleeve islands do not sit at the same height on the arm, so the left one
-       needs a shorter cut to put both hems level on the model */
-    const cut=ry+rh*(R===SL?0.34:0.46);
-    /* no trim band at the hem: the sleeve UV wraps over the shoulder cap, so a bright
-       bar there reads as a gold sliver running diagonally up the shoulder. A soft fold
-       shadow and a thin dark edge define the hem instead. */
-    const fh=rh*0.030;
-    /* the sleeve island's v axis does not run straight down the arm, so a horizontal
-       line in UV space lands as a diagonal on the model. Rotate the hem about the
-       island centre to square it up on the arm; the two sleeves mirror, hence the
-       opposite sign. */
-    x.save();
-    const _ang=(R===SR?1:-1)*0.15;
-    x.translate(rx+rw/2,cut); x.rotate(_ang); x.translate(-(rx+rw/2),-cut);
-    const gf=x.createLinearGradient(0,cut-fh,0,cut);
-    gf.addColorStop(0,'rgba(0,0,0,0)'); gf.addColorStop(.72,'rgba(0,0,0,.18)'); gf.addColorStop(1,'rgba(0,0,0,.38)');
-    x.fillStyle=gf; x.fillRect(rx, cut-fh, rw, fh);
-    x.fillStyle='rgba(0,0,0,.34)'; x.fillRect(rx, cut-2, rw, 2);
-    // the player model has no arm geometry of its own - the shirt mesh IS the arm -
-    // so below the short-sleeve hem we paint skin, warm enough to sit with the face
-    // and shaded across the tube so the arm keeps its roundness.
-    x.fillStyle=spec.skin||'#BC835C'; x.fillRect(rx, cut, rw, rh-(cut-ry));
-    /* ambient occlusion right under the hem, a soft lift down the bicep and a cooler
-       wrist so the arm reads as skin in shade instead of a flat mannequin limb */
-    const gsk=x.createLinearGradient(0,cut,0,ry+rh);
-    gsk.addColorStop(0,'rgba(0,0,0,.40)'); gsk.addColorStop(.09,'rgba(0,0,0,.12)');
-    gsk.addColorStop(.42,'rgba(255,255,255,.05)'); gsk.addColorStop(.80,'rgba(0,0,0,.06)'); gsk.addColorStop(1,'rgba(0,0,0,.18)');
-    x.fillStyle=gsk; x.fillRect(rx, cut, rw, rh-(cut-ry));
+    // fold shadow just inside the hem, then the hem edge line
+    const fh=Math.min(rw,rh)*0.11;
+    const gf=x.createLinearGradient(0,yCut,0,yCut+fh);
+    gf.addColorStop(0,'rgba(0,0,0,.46)'); gf.addColorStop(.38,'rgba(0,0,0,.16)'); gf.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=gf; x.fillRect(rx,yCut,rw,fh);
+    x.fillStyle='rgba(0,0,0,.42)'; x.fillRect(rx,yCut-1.2,rw,2.2);
+    // skin on the cuff side of the hem, i.e. the upper part of the island
+    x.fillStyle=spec.skin||'#BC835C'; x.fillRect(rx,ry-8,rw,yCut-ry+8);
+    // shading down the arm: darkest under the hem, lifting toward the wrist
+    const gsk=x.createLinearGradient(0,yCut,0,ry);
+    gsk.addColorStop(0,'rgba(0,0,0,.32)'); gsk.addColorStop(.12,'rgba(0,0,0,.09)');
+    gsk.addColorStop(.48,'rgba(255,255,255,.05)'); gsk.addColorStop(1,'rgba(0,0,0,.12)');
+    x.fillStyle=gsk; x.fillRect(rx,ry-8,rw,yCut-ry+8);
+    // roundness across the forearm
     const gk2=x.createLinearGradient(rx,0,rx+rw,0);
-    gk2.addColorStop(0,'rgba(0,0,0,.42)'); gk2.addColorStop(.30,'rgba(255,255,255,.10)');
-    gk2.addColorStop(.62,'rgba(0,0,0,.10)'); gk2.addColorStop(1,'rgba(0,0,0,.46)');
-    x.fillStyle=gk2; x.fillRect(rx, cut, rw, rh-(cut-ry));
-    x.restore();
+    gk2.addColorStop(0,'rgba(0,0,0,.30)'); gk2.addColorStop(.34,'rgba(255,255,255,.08)');
+    gk2.addColorStop(.66,'rgba(0,0,0,.08)'); gk2.addColorStop(1,'rgba(0,0,0,.32)');
+    x.fillStyle=gk2; x.fillRect(rx,ry-8,rw,yCut-ry+8);
     x.restore();
   });
   if(location.search.includes('clearmisc')) x.clearRect(MI.x*S,MI.y*S,MI.w*S,MI.h*S);
@@ -1148,6 +1157,7 @@ function drawShannonKit(){
   const _apply=()=>{
     if(topsMat.map && topsMat.map!==t) topsMat.map.dispose();
     topsMat.map=t; topsMat.roughness=usePhoto?.90:.86; topsMat.metalness=0; topsMat.alphaTest=.5; topsMat.normalScale.set(usePhoto?.20:.30, usePhoto?.20:.30); topsMat.sheen=usePhoto?.12:.28; topsMat.needsUpdate=true;
+    if(location.search.includes('vtest')){ topsMat=topsObj.material=new THREE.MeshBasicMaterial({map:t, alphaTest:.5}); }
   };
   if(!_prevMap || window.__instantSwap){ _apply(); }
   else {
