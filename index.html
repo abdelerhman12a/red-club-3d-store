@@ -639,14 +639,16 @@ function makeBallBump(){
 ball.castShadow=true; ball.position.set(-.37, .91, .50); scene.add(ball);
 
 /* ================= Podium + floor + tunnel ================= */
+/* preview hook: ?pod=<k> shrinks the platform's footprint about its centre */
+const POD_K = parseFloat((location.search.match(/[?&]pod=([\d.]+)/)||[])[1]) || 1;
 const podium = new THREE.Mesh(new THREE.CylinderGeometry(0.92,1.02,.12,48),
   new THREE.MeshPhysicalMaterial({color:'#0A0E17', roughness:.62, metalness:.18, envMapIntensity:.16}));
-podium.material.envMapIntensity = .25; podium.position.y = .74; scene.add(podium);
+podium.material.envMapIntensity = .25; podium.position.y = .74; podium.scale.set(POD_K,1,POD_K); scene.add(podium);
 /* a fine gold rim, not a bright hoop: ~2px on a phone, slightly translucent so it
    reads as an inlaid edge rather than a glowing ring */
 const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06,.0045,10,72),
   new THREE.MeshPhysicalMaterial({color:'#D4AF37', roughness:.4, metalness:.75, emissive:'#3a2f10', emissiveIntensity:.15, transparent:true, opacity:.78, depthWrite:false}));
-ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
+ring.rotation.x = Math.PI/2; ring.position.y = .803; ring.scale.set(POD_K,1,POD_K); scene.add(ring);
 // stage light pooling on the floor around the podium base: a wide, very soft ring so the
 // platform reads as lit from above instead of pasted on the floor
 (function(){
@@ -765,7 +767,7 @@ mirrorDim.rotation.x = -Math.PI/2; mirrorDim.position.y = .006; scene.add(mirror
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
   const podiumTop = new THREE.Mesh(new THREE.CircleGeometry(0.90,48),
     new THREE.MeshPhysicalMaterial({map:t, color:'#FFFFFF', roughness:.6, metalness:.08, envMapIntensity:.4}));
-  podiumTop.receiveShadow=true; podiumTop.rotation.x = -Math.PI/2; podiumTop.position.y = .8015; scene.add(podiumTop);
+  podiumTop.receiveShadow=true; podiumTop.rotation.x = -Math.PI/2; podiumTop.position.y = .8015; podiumTop.scale.set(POD_K,1,POD_K); scene.add(podiumTop);
 })();
 
 // distant stands silhouette + LED ribbon + floodlight halos
