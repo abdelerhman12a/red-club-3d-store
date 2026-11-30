@@ -252,7 +252,7 @@ body.lite #liteBadge{display:block}
   #kitRow .kc .plus{height:72px;font-size:20px}
   #kitRow .kc span{height:28px;font-size:10px;line-height:28px;padding:0 6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* title block moves to the top-left on the phone so it never crosses the player */
-  #legendInfo{top:64px;inset-inline:auto;inset-inline-start:16px;text-align:start;max-width:220px}
+  #legendInfo{top:80px;inset-inline:auto;inset-inline-start:16px;text-align:start;max-width:220px}
   #legendName{font-size:26px;line-height:28px;max-width:170px;margin-top:2px}
   #seasonBadge{display:none}
   /* legend chips stay on the phone as a slim rail on the left edge so the legend can still be switched */
@@ -262,7 +262,7 @@ body.lite #liteBadge{display:block}
   #legendStrip .legendChip .num{font-size:15px;line-height:16px}
   #legendStrip .legendChip .yr{font-size:8.5px;line-height:10px}
   /* camera pills tuck into the top-right corner so they never cross the title or the head */
-  #presets{inset-inline:auto;inset-inline-end:12px;top:calc(env(safe-area-inset-top,0px) + 52px);justify-content:flex-end;gap:6px}
+  #presets{inset-inline:auto;inset-inline-end:12px;top:calc(env(safe-area-inset-top,0px) + 46px);justify-content:flex-end;gap:6px}
   #presets .pill{font-size:11px;padding:5px 9px}
   #specLine{display:none}
   #dock{width:100%;max-width:none;margin:0;padding:10px 12px;gap:8px;clip-path:none;border-radius:2px;
@@ -639,7 +639,7 @@ function makeBallBump(){
 ball.castShadow=true; ball.position.set(-.37, .91, .50); scene.add(ball);
 
 /* ================= Podium + floor + tunnel ================= */
-const podium = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.15,.12,48),
+const podium = new THREE.Mesh(new THREE.CylinderGeometry(0.92,1.02,.12,48),
   new THREE.MeshPhysicalMaterial({color:'#11131A', roughness:.5, metalness:.2, envMapIntensity:.2}));
 podium.material.envMapIntensity = .25; podium.position.y = .74; scene.add(podium);
 const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06,.008,10,64),
@@ -691,6 +691,19 @@ ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
   backGlow.position.set(0,1.6,-5.2); scene.add(backGlow); window.__backGlow=backGlow;
   /* the disc stops well short of the backdrop wall so its rim never meets the wall
      in frame - that intersection was the grey horizon band. */
+  /* the floor disc meets the backdrop wall at a hard line that read as a horizon on the
+     phone. A gradient band on the wall base blends the seam into the backdrop. */
+  (function(){
+    const c2=document.createElement('canvas'); c2.width=8; c2.height=128;
+    const x2=c2.getContext('2d');
+    const bg2=x2.createLinearGradient(0,0,0,128);
+    bg2.addColorStop(0,'rgba(7,11,18,0)'); bg2.addColorStop(.5,'rgba(7,11,18,.45)');
+    bg2.addColorStop(.82,'rgba(7,11,18,.86)'); bg2.addColorStop(1,'rgba(7,11,18,1)');
+    x2.fillStyle=bg2; x2.fillRect(0,0,8,128);
+    const seam=new THREE.Mesh(new THREE.PlaneGeometry(24,2.8),
+      new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c2), transparent:true, depthWrite:false, fog:false}));
+    seam.position.set(0,1.38,-5.08); scene.add(seam);
+  })();
   const floor=new THREE.Mesh(new THREE.CircleGeometry(4.85,96), new THREE.MeshStandardMaterial({color:'#070B12', roughness:.92, metalness:0, transparent:true, alphaMap:fTex, depthWrite:false}));
   floor.material.envMapIntensity = 0;
   floor.rotation.x=-Math.PI/2; floor.position.y=.001; scene.add(floor);
@@ -730,7 +743,7 @@ mirrorDim.rotation.x = -Math.PI/2; mirrorDim.position.y = .006; scene.add(mirror
   vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.55)');
   x.fillStyle=vg; x.fillRect(0,0,512,512);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
-  const podiumTop = new THREE.Mesh(new THREE.CircleGeometry(1.02,48),
+  const podiumTop = new THREE.Mesh(new THREE.CircleGeometry(0.90,48),
     new THREE.MeshPhysicalMaterial({map:t, color:'#FFFFFF', roughness:.6, metalness:.08, envMapIntensity:.4}));
   podiumTop.receiveShadow=true; podiumTop.rotation.x = -Math.PI/2; podiumTop.position.y = .8015; scene.add(podiumTop);
 })();
@@ -1074,7 +1087,9 @@ function shirtThumb(srcImg, crop, w, h){
   x.lineTo(w*.71,h*.96); x.lineTo(w*.29,h*.96); x.lineTo(w*.29,h*.30);
   x.lineTo(w*.21,h*.36); x.lineTo(w*.12,h*.21); x.closePath();
   x.clip();
-  if(srcImg){ x.drawImage(srcImg, crop[0],crop[1],crop[2],crop[3], 0,0,w,h); }
+  /* the store photo is a dark studio shot and reads almost black at 66x72, so the
+     card thumbnail gets an exposure lift - the 3D atlas keeps the photo untouched */
+  if(srcImg){ x.filter='brightness(1.75) contrast(1.05) saturate(1.06)'; x.drawImage(srcImg, crop[0],crop[1],crop[2],crop[3], 0,0,w,h); x.filter='none'; }
   else { x.fillStyle='#1b1b22'; x.fillRect(0,0,w,h); }
   x.restore();
   return c.toDataURL('image/png');
