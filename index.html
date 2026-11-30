@@ -929,7 +929,10 @@ function loadPhotoKit(src){
   if(!src) return Promise.resolve(null);
   return new Promise(res=>{
     const im=new Image(); im.crossOrigin='anonymous';
-    im.onload=()=>{ photoKit.img=im; photoKit.base=dominantColour(im); photoKit.collar=dominantColour(im,{x0:0.40,y0:0.02,x1:0.60,y1:0.09}); photoKit.sleeve=dominantColour(im,{x0:0.12,y0:0.18,x1:0.28,y1:0.42}); res(im); };
+    /* the sleeve patch used to be sampled from the upper-left corner of the photo, which
+       on a product shot is the studio background - the sleeves came out studio grey. Use the
+       shirt body colour instead so the whole garment reads as one shirt. */
+    im.onload=()=>{ photoKit.img=im; photoKit.base=dominantColour(im); photoKit.collar=dominantColour(im,{x0:0.40,y0:0.02,x1:0.60,y1:0.09}); photoKit.sleeve=photoKit.base; res(im); };
     im.onerror=()=>{ console.warn('photo kit failed', src); res(null); };
     im.src=src;
   });
