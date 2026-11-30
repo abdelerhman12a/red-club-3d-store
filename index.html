@@ -986,6 +986,10 @@ function trimToSubject(img){
              w:Math.min(1,w+mx*2), h:Math.min(1,h+my*2) };
   }catch(e){ return null; }
 }
+function torsoBox(b){
+  const q = b || {x:0,y:0,w:1,h:1};
+  return { x:q.x + q.w*0.20, y:q.y + q.h*0.06, w:q.w*0.60, h:q.h*0.90 };
+}
 function drawCover(x,img,R,S,padColour,box){
   const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
   const bx=box? box.x*img.width : 0, by=box? box.y*img.height : 0;
@@ -1088,7 +1092,7 @@ function buildKitAtlas(spec){
   x.fillStyle=spec.base||'#1b1b22'; x.fillRect(0,0,S,S);
   const FR=ATLAS.front, BK=ATLAS.back, SR=ATLAS.sleeveR, SL=ATLAS.sleeveL, MI=ATLAS.misc;
   if(spec.img){
-    drawCover(x, spec.img, FR, S, spec.base, spec.box);
+    drawCover(x, spec.img, FR, S, spec.base, spec.torso || spec.box);
     drawCover(x, spec.img, BK, S, spec.base, spec.box);
     paintPhotoPrint(x, BK, S, spec);
   } else {
@@ -1214,6 +1218,11 @@ function drawShannonKit(){
   const spec = {
     img: usePhoto? photoKit.img : null,
     box: usePhoto? photoKit.box : null,
+    /* the front island is the torso panel, not the whole garment: feeding it the entire
+       shirt squeezes the shoulders into the armpits and smears the stripes. Take the
+       middle of the trimmed garment for the torso, and let the sleeves come from the
+       sleeve islands (which are painted with the shirt colour). */
+    torso: usePhoto? torsoBox(photoKit.box) : null,
     base, baseDark: usePhoto? base : '#7A0719',
     sleeve: usePhoto? base : base,
     trim: usePhoto? PHOTO_KIT.trim : (kit.id==='home'? '#D4AF37' : kit.trim),
