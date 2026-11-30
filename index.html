@@ -32,10 +32,10 @@ h1,h2,h3,.hfont{font-family:'Cairo',sans-serif}
 @keyframes ctaSheen{0%,78%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(140%) skewX(-20deg)}}
 .confetti{position:fixed;top:-12px;width:7px;height:14px;z-index:60;pointer-events:none;border-radius:1px}
 #kitRow{display:flex;gap:10px;margin:0 0 10px;align-items:stretch}
-.kc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:0;background:rgba(10,15,24,.72);border:1px solid rgba(255,255,255,.12);color:#D8D8E0;font:700 11.5px Cairo,Arial;padding:10px 6px 0;border-radius:4px;cursor:pointer;overflow:hidden;backdrop-filter:blur(10px);transition:transform .18s,border-color .18s}
+.kc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:0;background:rgba(10,15,24,.72);border:1px solid rgba(255,255,255,.12);color:#D8D8E0;font:700 12.5px Cairo,Arial;padding:10px 6px 0;border-radius:4px;cursor:pointer;overflow:hidden;backdrop-filter:blur(10px);transition:transform .18s,border-color .18s}
 .kc img{width:100%;height:118px;object-fit:contain;filter:drop-shadow(0 5px 12px rgba(0,0,0,.55))}
 .kc .plus{height:118px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#8A8A98;width:100%}
-.kc span{display:block;width:100%;text-align:center;padding:4px 2px;margin-top:4px;border-top:1px solid rgba(255,255,255,.08);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc span{display:block;width:100%;text-align:center;padding:6px 3px;margin-top:4px;border-top:1px solid rgba(255,255,255,.08);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kc.on{background:rgba(212,175,55,.14);border-color:rgba(255,255,255,.92);color:#F6E7AE;transform:scale(1.03)}
 .kc.on span{border-top-color:var(--gold);box-shadow:inset 0 2px 0 var(--gold)}
 #sumLine{font:600 11px Cairo,Arial;color:#B8B8C0;text-align:center;margin:2px 0 6px;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -344,7 +344,7 @@ scene.background = new THREE.Color('#07090F');
 scene.fog = new THREE.Fog('#07090F', 9, 22);
 
 const camera = new THREE.PerspectiveCamera(30, innerWidth/innerHeight, .1, 60);
-camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.10), innerWidth, innerHeight);
+camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.06), innerWidth, innerHeight);
 camera.position.set(1.6, 2.5, 6.6); if(!location.search.includes('shot=1')) setTimeout(()=>goCam('front',.014), 120);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -548,8 +548,8 @@ ball.castShadow=true; ball.position.set(-.37, .91, .50); scene.add(ball);
 const podium = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.15,.12,48),
   new THREE.MeshPhysicalMaterial({color:'#11131A', roughness:.5, metalness:.2, envMapIntensity:.2}));
 podium.material.envMapIntensity = .25; podium.position.y = .74; scene.add(podium);
-const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06,.014,10,64),
-  new THREE.MeshPhysicalMaterial({color:'#D4AF37', roughness:.3, metalness:.8, emissive:'#3a2f10', emissiveIntensity:.4}));
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06,.008,10,64),
+  new THREE.MeshPhysicalMaterial({color:'#D4AF37', roughness:.34, metalness:.8, emissive:'#3a2f10', emissiveIntensity:.18}));
 ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
 // soft contact shadow (fake, radial gradient sprite)
 (function(){
@@ -1317,7 +1317,7 @@ document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kic
 
 /* ================= Camera presets ================= */
 const CAMS = {
-  front: {pos:[1.42,1.92,5.05], tgt:[0,1.40,0]},
+  front: {pos:[1.67,2.02,5.97], tgt:[0,1.40,0]},
   fabric:{pos:[.45,2.0,1.6], tgt:[0,2.0,0]},
   back:  {pos:[-.45,1.85,-4.95], tgt:[0,1.45,0]},
   side:  {pos:[5.0,1.62,0], tgt:[0,1.5,0]},
@@ -1499,7 +1499,7 @@ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(tops
 addEventListener('resize', ()=>{
   if(document.activeElement && document.activeElement.tagName==='INPUT' && innerWidth<768) return;
   camera.aspect = innerWidth/innerHeight;
-  camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.10), innerWidth, innerHeight);
+  camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.06), innerWidth, innerHeight);
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
