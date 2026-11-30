@@ -640,7 +640,7 @@ ball.castShadow=true; ball.position.set(-.37, .91, .50); scene.add(ball);
 
 /* ================= Podium + floor + tunnel ================= */
 const podium = new THREE.Mesh(new THREE.CylinderGeometry(0.92,1.02,.12,48),
-  new THREE.MeshPhysicalMaterial({color:'#11131A', roughness:.5, metalness:.2, envMapIntensity:.2}));
+  new THREE.MeshPhysicalMaterial({color:'#0A0E17', roughness:.62, metalness:.18, envMapIntensity:.16}));
 podium.material.envMapIntensity = .25; podium.position.y = .74; scene.add(podium);
 /* a fine gold rim, not a bright hoop: ~2px on a phone, slightly translucent so it
    reads as an inlaid edge rather than a glowing ring */
@@ -755,9 +755,9 @@ mirrorDim.rotation.x = -Math.PI/2; mirrorDim.position.y = .006; scene.add(mirror
   for(let i=0;i<900;i++){ x.fillRect(Math.random()*512,Math.random()*512,2,2); }
   x.globalAlpha=1;
   // center-circle arc + center spot
-  x.strokeStyle='rgba(235,240,235,.30)'; x.lineWidth=4;
+  x.strokeStyle='rgba(235,240,235,.13)'; x.lineWidth=4;
   x.beginPath(); x.arc(256,256,128,0,7); x.stroke();
-  x.fillStyle='rgba(235,240,235,.35)'; x.beginPath(); x.arc(256,256,5,0,7); x.fill();
+  x.fillStyle='rgba(235,240,235,.16)'; x.beginPath(); x.arc(256,256,5,0,7); x.fill();
   // radial vignette
   const vg=x.createRadialGradient(256,256,140,256,256,256);
   vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.55)');
