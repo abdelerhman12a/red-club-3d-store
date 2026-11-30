@@ -223,33 +223,44 @@ body.lite #liteBadge{display:block}
 
 /* ---------- phone layout: big player, compact customizer, kit strip above it ---------- */
 @media (max-width:767px){
-  #productBar{display:flex;flex-direction:column;gap:6px;padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 8px);
-    background:linear-gradient(180deg,transparent,rgba(9,12,18,.92) 22%)}
-  #kitRow{order:-1;display:flex;gap:8px;margin:0;width:100%}
-  #kitRow .kc{flex:1 1 0;width:auto;min-width:0;padding:6px 4px 0}
-  #kitRow .kc img{height:64px}
-  #kitRow .kc .plus{height:64px;font-size:20px}
-  #kitRow .kc span{font-size:10.5px;padding:4px 2px}
+  #productBar{display:flex;flex-direction:column;gap:8px;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 12px);
+    background:none}
+  #kitRow{order:-1;display:flex;gap:8px;margin:0;width:100%;height:112px;overflow-x:auto;overflow-y:hidden;
+    scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  #kitRow::-webkit-scrollbar{display:none}
+  #kitRow .kc{flex:1 1 0;width:auto;min-width:0;height:112px;padding:4px 0 0;border-radius:2px;background:rgba(10,14,22,.84)}
+  /* the active card is marked by its border and underline, not a gold wash that swallows the shirt */
+  #kitRow .kc.on{background:rgba(16,20,30,.92);border-color:rgba(246,231,174,.95);transform:scale(1.02);
+    box-shadow:0 0 0 1px rgba(212,175,55,.45),0 8px 20px rgba(0,0,0,.5)}
+  #kitRow .kc img{height:72px;width:66px;object-fit:contain}
+  #kitRow .kc .plus{height:72px;font-size:20px}
+  #kitRow .kc span{height:28px;font-size:10px;line-height:12px;padding:0 6px;display:flex;align-items:center;justify-content:center;text-align:center}
   /* title block moves to the top-left on the phone so it never crosses the player */
-  #legendInfo{top:86px;inset-inline:auto;inset-inline-start:16px;text-align:start;max-width:190px}
-  #legendName{font-size:30px;line-height:34px;margin-top:2px}
+  #legendInfo{top:64px;inset-inline:auto;inset-inline-start:16px;text-align:start;max-width:220px}
+  #legendName{font-size:26px;line-height:28px;max-width:170px;margin-top:2px}
   #seasonBadge{display:none}
+  #legendStrip{display:none}
+  /* camera pills tuck into the top-right corner so they never cross the title or the head */
+  #presets{inset-inline:auto;inset-inline-end:12px;top:calc(env(safe-area-inset-top,0px) + 52px);justify-content:flex-end;gap:6px}
+  #presets .pill{font-size:11px;padding:5px 9px}
   #specLine{display:none}
-  #dock{width:100%;max-width:none;margin:0;padding:8px 10px;gap:8px;clip-path:none;border-radius:12px}
+  #dock{width:100%;max-width:none;margin:0;padding:10px 12px;gap:8px;clip-path:none;border-radius:2px;
+    background:rgba(9,12,18,.84);backdrop-filter:blur(12px)}
   #dockTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  #sizes{display:flex;gap:5px;margin:0}
-  .size{height:30px;min-width:34px;flex:none;font-size:12px}
-  #swatches{margin:0;gap:7px}
-  .sw{width:26px;height:26px}
-  #custRow{display:flex;gap:8px;margin:0}
-  #custRow input{height:34px;font-size:13px;padding:0 10px}
+  #sizes{display:flex;gap:6px;margin:0}
+  .size{height:28px;min-width:32px;flex:none;font-size:11px;padding:0 8px}
+  #swatches{margin:0;gap:6px}
+  .sw{width:22px;height:22px}
+  #custRow{display:flex;gap:6px;margin:0}
+  #custRow input{height:32px;font-size:12px;padding:0 8px}
   #custNum{width:56px}
   #sumLine{display:none}
-  #dockBuy{flex-direction:row;align-items:center;gap:8px}
+  #dockBuy{flex-direction:row;align-items:center;gap:10px}
   #prodMeta{flex:0 0 auto}
-  #prodPrice{font-size:15px}
-  #detailsBtn{height:42px;padding:0 10px;font-size:12px}
-  #orderBtn{flex:1;height:42px;font-size:13.5px;min-width:0}
+  #prodPrice{font-size:16px}
+  #detailsBtn{display:none}
+  #prodThumb{width:34px;height:34px;border-radius:8px}
+  #orderBtn{flex:1;height:40px;font-size:12px;min-width:0}
 }
 </style>
 </head>
@@ -399,8 +410,9 @@ function applyViewOffset(){
   if(innerWidth >= 768){
     camera.setViewOffset(innerWidth, innerHeight, Math.round(Math.min(innerWidth,innerHeight)*.12), Math.round(innerHeight*.08), innerWidth, innerHeight);
   } else {
-    /* phone: lift the subject just enough that the cleats and ball clear the kit strip */
-    camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.025), innerWidth, innerHeight);
+    /* phone: the subject sits high in the frame (head ~13% from the top, cleats ~66%)
+       with the kit strip and the customizer stacked below it */
+    camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.03), innerWidth, innerHeight);
   }
 }
 applyViewOffset();
@@ -1381,7 +1393,7 @@ const CAMS = {
   back:  {pos:[-.45,1.85,-4.95], tgt:[0,1.45,0]},
   side:  {pos:[5.0,1.62,0], tgt:[0,1.5,0]},
 };
-function camK(nar){ return nar<0.72 ? Math.min(1.55,0.72/nar) : (innerHeight<780 ? 1.28 : 1); }
+function camK(nar){ return nar<0.72 ? 1.02 : (innerHeight<780 ? 1.28 : 1); }
 let camAnim = null;
 function goCam(id, spd){
   state.cam = id;
