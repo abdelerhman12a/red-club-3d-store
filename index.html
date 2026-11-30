@@ -561,7 +561,17 @@ ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
   const dome=new THREE.Mesh(new THREE.SphereGeometry(20,32,16,0,Math.PI*2,0,Math.PI*.55),
     new THREE.MeshBasicMaterial({map:t, side:THREE.BackSide, fog:false}));
   scene.add(dome);
-  const floor=new THREE.Mesh(new THREE.CircleGeometry(20,48), new THREE.MeshStandardMaterial({color:'#05060A', roughness:1}));
+  // the floor used to end in a hard ellipse that read as a plinth. A radial alpha
+  // map dissolves it into the background instead, so there is no visible edge.
+  const fc=document.createElement('canvas'); fc.width=fc.height=256;
+  const fx=fc.getContext('2d');
+  const fg=fx.createRadialGradient(128,128,10,128,128,128);
+  fg.addColorStop(0,'rgba(255,255,255,1)'); fg.addColorStop(.34,'rgba(255,255,255,.92)');
+  fg.addColorStop(.62,'rgba(255,255,255,.42)'); fg.addColorStop(.86,'rgba(255,255,255,.08)');
+  fg.addColorStop(1,'rgba(255,255,255,0)');
+  fx.fillStyle=fg; fx.fillRect(0,0,256,256);
+  const fTex=new THREE.CanvasTexture(fc);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(9,96), new THREE.MeshStandardMaterial({color:'#0C111A', roughness:.78, metalness:.12, transparent:true, alphaMap:fTex, depthWrite:false}));
   floor.material.envMapIntensity = .08;
   floor.rotation.x=-Math.PI/2; floor.position.y=.001; scene.add(floor);
 })();
