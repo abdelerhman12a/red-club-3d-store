@@ -672,7 +672,11 @@ ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
 // stadium tunnel dome
 (function(){
   const c=document.createElement('canvas'); c.width=4; c.height=256; const x=c.getContext('2d');
-  const g=x.createLinearGradient(0,0,0,256); g.addColorStop(0,'#050811'); g.addColorStop(.62,'#10192D'); g.addColorStop(1,'#07090F');
+  /* the dome is tone-mapped on the way to the screen, so these stops read about twice
+     as bright as they look here: kept deliberately dark so the sky stays deep navy and
+     the player stays the brightest thing in frame */
+  const g=x.createLinearGradient(0,0,0,256); g.addColorStop(0,'#03060C'); g.addColorStop(.34,'#0A1526');
+  g.addColorStop(.62,'#081120'); g.addColorStop(1,'#04070D');
   x.fillStyle=g; x.fillRect(0,0,4,256);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
   const dome=new THREE.Mesh(new THREE.SphereGeometry(20,32,16,0,Math.PI*2,0,Math.PI*.55),
@@ -693,14 +697,14 @@ ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
   /* stage backdrop: dark at the top, a cool pool of light low behind the player,
      so the floor edge disappears into the wall instead of cutting a horizon line. */
   const bg=bx.createLinearGradient(0,0,0,512);
-  bg.addColorStop(0,'rgba(5,8,14,1)'); bg.addColorStop(.55,'rgba(9,16,28,1)');
-  bg.addColorStop(1,'rgba(7,11,18,1)');
+  bg.addColorStop(0,'rgba(14,26,46,1)'); bg.addColorStop(.55,'rgba(30,50,82,1)');
+  bg.addColorStop(1,'rgba(18,32,54,1)');
   bx.fillStyle=bg; bx.fillRect(0,0,512,512);
   const pool=bx.createRadialGradient(256,300,10,256,300,340);
-  pool.addColorStop(0,'rgba(26,38,58,.55)'); pool.addColorStop(.55,'rgba(13,20,32,.18)');
-  pool.addColorStop(1,'rgba(7,11,18,0)');
+  pool.addColorStop(0,'rgba(52,76,112,.55)'); pool.addColorStop(.55,'rgba(28,44,68,.18)');
+  pool.addColorStop(1,'rgba(14,24,40,0)');
   bx.fillStyle=pool; bx.fillRect(0,0,512,512);
-  const bTex=new THREE.CanvasTexture(bc);
+  const bTex=new THREE.CanvasTexture(bc); bTex.colorSpace=THREE.SRGBColorSpace;
   const backGlow=new THREE.Mesh(new THREE.PlaneGeometry(20,12),
     new THREE.MeshBasicMaterial({map:bTex, transparent:true, depthWrite:false, fog:false, opacity:1}));
   backGlow.position.set(0,1.6,-5.2); scene.add(backGlow); window.__backGlow=backGlow;
@@ -715,8 +719,9 @@ ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
     bg2.addColorStop(0,'rgba(7,11,18,0)'); bg2.addColorStop(.5,'rgba(7,11,18,.45)');
     bg2.addColorStop(.82,'rgba(7,11,18,.86)'); bg2.addColorStop(1,'rgba(7,11,18,1)');
     x2.fillStyle=bg2; x2.fillRect(0,0,8,128);
+    const seamTex=new THREE.CanvasTexture(c2); seamTex.colorSpace=THREE.SRGBColorSpace;
     const seam=new THREE.Mesh(new THREE.PlaneGeometry(24,2.8),
-      new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c2), transparent:true, depthWrite:false, fog:false}));
+      new THREE.MeshBasicMaterial({map:seamTex, transparent:true, depthWrite:false, fog:false}));
     seam.position.set(0,1.38,-5.08); scene.add(seam);
   })();
   const floor=new THREE.Mesh(new THREE.CircleGeometry(4.85,96), new THREE.MeshStandardMaterial({color:'#070B12', roughness:.92, metalness:0, transparent:true, alphaMap:fTex, depthWrite:false}));
