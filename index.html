@@ -690,7 +690,20 @@ function repackShirtUV(geo){
     st.z0=Math.min(st.z0,z); st.z1=Math.max(st.z1,z);
   }
   const N=v=>Math.max(1e-5,v);
+  /* the shirt mesh is authored long-sleeve: the forearm and wrist tubes live in
+     their own uv islands, so they fall through to 'misc' and got painted with the
+     collar colour (the pale forearms). Any such vertex out on an arm is pushed to
+     the alpha-0 band below the sleeve hem, so the body's own arm shows instead. */
+  let xMid=0, xHalf=0;
+  { let x0=1e9,x1=-1e9; for(let i=0;i<n;i++){ const x=pos.getX(i); if(x<x0)x0=x; if(x>x1)x1=x; } xMid=(x0+x1)/2;
+    for(let i=0;i<n;i++){ const k=cls[i]; if(k==='front'||k==='back'){ xHalf=Math.max(xHalf, Math.abs(pos.getX(i)-xMid)); } }
+    if(!xHalf) xHalf=(x1-x0)*0.30; }
+  const ARM_X=xHalf*0.93;
   for(let i=0;i<n;i++){
+    if(cls[i]==='misc' && Math.abs(pos.getX(i)-xMid)>0.07){
+      const R=ATLAS[(pos.getX(i)-xMid)>0?'sleeveL':'sleeveR'];
+      uv.setXY(i, R.x+0.5*R.w, R.y+0.97*R.h); continue;
+    }
     const k=cls[i], b=B[k]; if(!b) continue;
     const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
     let a=0.5, t=(y-b.y0)/N(b.y1-b.y0);
@@ -848,10 +861,10 @@ function buildKitAtlas(spec){
     }
     const cut=ry+rh*0.46;
     x.fillStyle=spec.trim||'#FFFFFF'; x.fillRect(rx, cut-rh*0.022, rw, rh*0.022);
-    x.fillStyle=spec.skin||'#8a5a3b'; x.fillRect(rx, cut, rw, rh-(cut-ry));
-    const gk=x.createLinearGradient(rx,0,rx+rw,0);
-    gk.addColorStop(0,'rgba(0,0,0,.30)'); gk.addColorStop(.45,'rgba(255,255,255,.05)'); gk.addColorStop(1,'rgba(0,0,0,.36)');
-    x.fillStyle=gk; x.fillRect(rx, cut, rw, rh-(cut-ry));
+    // below the short-sleeve hem the shirt mesh has no fabric: cut the atlas to
+    // alpha 0 so the player's own arm (body mesh) shows through instead of a
+    // painted-on skin colour, which never matches the body under stage lighting.
+    x.clearRect(rx, cut, rw, rh-(cut-ry));
     x.restore();
   });
   x.fillStyle=spec.collar||spec.trim||'#FFFFFF'; x.fillRect(MI.x*S,MI.y*S,MI.w*S,MI.h*S);
@@ -885,7 +898,7 @@ function drawShannonKit(){
   const _prevMap=topsMat.map;
   const _apply=()=>{
     if(topsMat.map && topsMat.map!==t) topsMat.map.dispose();
-    topsMat.map=t; topsMat.roughness=usePhoto?.90:.86; topsMat.metalness=0; topsMat.normalScale.set(usePhoto?.20:.30, usePhoto?.20:.30); topsMat.sheen=usePhoto?.12:.28; topsMat.needsUpdate=true;
+    topsMat.map=t; topsMat.roughness=usePhoto?.90:.86; topsMat.metalness=0; topsMat.alphaTest=.5; topsMat.normalScale.set(usePhoto?.20:.30, usePhoto?.20:.30); topsMat.sheen=usePhoto?.12:.28; topsMat.needsUpdate=true;
   };
   if(!_prevMap || window.__instantSwap){ _apply(); }
   else {
@@ -1006,7 +1019,7 @@ gltfLoader.load(CHAR.file, (g)=>{
       if(o.name===CHAR.shirt){
         if(CHAR===CHARS.shannon){
           repackShirtUV(o.geometry);
-          topsMat=o.material=new THREE.MeshPhysicalMaterial({metalness:0, roughness:.9, normalMap:getClothNormal(), normalScale:new THREE.Vector2(.30,.30), sheen:.28, sheenRoughness:.9, sheenColor:new THREE.Color('#d9d9d9'), envMapIntensity:.4});
+          topsMat=o.material=new THREE.MeshPhysicalMaterial({metalness:0, roughness:.9, normalMap:getClothNormal(), alphaTest:.5, normalScale:new THREE.Vector2(.30,.30), sheen:.28, sheenRoughness:.9, sheenColor:new THREE.Color('#d9d9d9'), envMapIntensity:.4});
         } else {
           topsMat=o.material=new THREE.MeshStandardMaterial({roughness:.75, metalness:.05});
         }
