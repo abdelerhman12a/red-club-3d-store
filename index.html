@@ -1713,6 +1713,8 @@ function buildSquad(){
   hero.layout=heroLayout; hero.mixer=mixer; hero.idle=idleAction; hero.kit=state.kit;
   hero.tx=0; hero.trot=0;
   PLAYERS[1]=hero;
+  /* paint the hero too, so its kit index and its atlas cannot drift apart */
+  withPlayer(hero, ()=>{ applyKitTint(); if(CHAR===CHARS.shannon) drawShannonKit(); makeBackPatch(); makeChestPatch(); });
   [0,2].forEach(i=>{
     const g=skClone(heroModel);
     const old=[]; g.traverse(o=>{ if(o.userData && o.userData.__patch) old.push(o); });
@@ -1736,7 +1738,6 @@ function buildSquad(){
       makeBackPatch(); makeChestPatch();
     });
   });
-  PLAYERS[1].paintedKit=PLAYERS[1].kit;
   PLAYERS[1].tx=0; PLAYERS[1].trot=0;
   squadUI();
 }
@@ -1839,7 +1840,8 @@ function squadUI(){
       const _sq=(location.search.match(/squad=(\d)/)||[])[1];
       if(_sq!==undefined) setTimeout(()=>usePlayer(parseInt(_sq)),400);
       const _kt=(location.search.match(/kit=(\d)/)||[])[1];
-      if(_kt) setTimeout(()=>{ state.kit=parseInt(_kt); if(PLAYERS[activeIdx]) PLAYERS[activeIdx].kit=state.kit; rebuildKit(); },800);
+      if(_kt) setTimeout(()=>{ state.kit=parseInt(_kt); if(PLAYERS[activeIdx]) PLAYERS[activeIdx].kit=state.kit; rebuildKit();
+      },800);
       const _tk=(location.search.match(/tick=(\d+)/)||[])[1];
       if(_tk) setTimeout(()=>{ sampleSquadTween(SQUAD_TWEEN_MS*2); },900);
     }catch(e){ console.warn('squad failed',e); }
