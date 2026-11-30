@@ -931,7 +931,10 @@ function buildKitAtlas(spec){
       for(let k=0;k<3;k++){ x.fillRect(rx+rw*(0.16+k*0.10), ry, rw*0.035, rh*0.52); }
     }
     const cut=ry+rh*0.46;
-    x.fillStyle=spec.trim||'#FFFFFF'; x.fillRect(rx, cut-rh*0.022, rw, rh*0.022);
+    /* a bright hem band reads as a stray white line on a photo kit, so the photo path
+       gets a shadowed fold there instead of the trim colour. */
+    x.fillStyle = spec.img ? 'rgba(0,0,0,.34)' : (spec.trim||'#FFFFFF');
+    x.fillRect(rx, cut-rh*0.022, rw, rh*0.022);
     // the player model has no arm geometry of its own - the shirt mesh IS the arm -
     // so below the short-sleeve hem we paint skin, warm enough to sit with the face
     // and shaded across the tube so the arm keeps its roundness.
