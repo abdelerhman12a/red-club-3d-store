@@ -698,20 +698,56 @@ function repackShirtUV(geo){
   { let x0=1e9,x1=-1e9; for(let i=0;i<n;i++){ const x=pos.getX(i); if(x<x0)x0=x; if(x>x1)x1=x; } xMid=(x0+x1)/2;
     for(let i=0;i<n;i++){ const k=cls[i]; if(k==='front'||k==='back'){ xHalf=Math.max(xHalf, Math.abs(pos.getX(i)-xMid)); } }
     if(!xHalf) xHalf=(x1-x0)*0.30; }
+  /* each sleeve island gets its own arm axis (shoulder cap centroid -> cuff centroid)
+     so the short-sleeve hem is a clean ring around the arm instead of a diagonal
+     that follows world Y. */
+  const AX={};
+  ['sr','sl'].forEach(kk=>{
+    const idx=[]; for(let i=0;i<n;i++) if(cls[i]===kk) idx.push(i);
+    if(idx.length<8) return;
+    let ymax=-1e9, ymin=1e9;
+    idx.forEach(i=>{ const y=pos.getY(i); if(y>ymax)ymax=y; if(y<ymin)ymin=y; });
+    const band=Math.max(1e-5,ymax-ymin);
+    const hi=idx.filter(i=>pos.getY(i)>ymax-band*0.12), lo=idx.filter(i=>pos.getY(i)<ymin+band*0.12);
+    if(!hi.length||!lo.length) return;
+    const avg=a=>{ const r=[0,0,0]; a.forEach(i=>{ r[0]+=pos.getX(i); r[1]+=pos.getY(i); r[2]+=pos.getZ(i); }); return r.map(v=>v/a.length); };
+    const P0=avg(hi), P1=avg(lo);
+    const A=[P1[0]-P0[0],P1[1]-P0[1],P1[2]-P0[2]]; const L=Math.hypot(A[0],A[1],A[2])||1;
+    const Ax=[A[0]/L,A[1]/L,A[2]/L];
+    const prs=idx.map(i=>(pos.getX(i)-P0[0])*Ax[0]+(pos.getY(i)-P0[1])*Ax[1]+(pos.getZ(i)-P0[2])*Ax[2]).sort((u,v)=>u-v);
+    const q=f=>prs[Math.min(prs.length-1,Math.max(0,Math.round(f*(prs.length-1))))];
+    const pmin=q(0.02), pmax=q(0.98);
+    AX[kk]={P0, A:Ax, min:pmin, max:pmax, span:Math.max(1e-5,pmax-pmin)};
+  });
+  /* the two sleeve islands are authored differently (the left one carries extra
+     shoulder geometry), so its own axis put the hem lower. Mirror the right arm's
+     axis onto the left so both sleeves cut at the same place. */
+  if(AX.sr){
+    const P0=[-AX.sr.P0[0],AX.sr.P0[1],AX.sr.P0[2]], A=[-AX.sr.A[0],AX.sr.A[1],AX.sr.A[2]];
+    const idx=[]; for(let i=0;i<n;i++) if(cls[i]==='sl') idx.push(i);
+    if(idx.length){
+      const prs=idx.map(i=>(pos.getX(i)-P0[0])*A[0]+(pos.getY(i)-P0[1])*A[1]+(pos.getZ(i)-P0[2])*A[2]).sort((u,v)=>u-v);
+      const q=f=>prs[Math.min(prs.length-1,Math.max(0,Math.round(f*(prs.length-1))))];
+      AX.sl={P0, A, min:q(0.02), max:q(0.98), span:Math.max(1e-5,q(0.98)-q(0.02))};
+    }
+  }
   const ARM_X=xHalf*0.93;
   for(let i=0;i<n;i++){
-    if(cls[i]==='misc' && Math.abs(pos.getX(i)-xMid)>0.07){
-      const R=ATLAS[(pos.getX(i)-xMid)>0?'sleeveL':'sleeveR'];
-      uv.setXY(i, R.x+0.5*R.w, R.y+0.97*R.h); continue;
-    }
     const k=cls[i], b=B[k]; if(!b) continue;
     const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
     let a=0.5, t=(y-b.y0)/N(b.y1-b.y0);
     if(k==='front') a=0.5+Math.atan2(x, Math.max(0.004,z))/Math.PI;
     else if(k==='back') a=0.5-Math.atan2(x, Math.max(0.004,-z))/Math.PI;
-    else if(k==='sr'||k==='sl') a=(z-b.z0)/N(b.z1-b.z0);
+    else if(k==='sr'||k==='sl'){
+      a=(z-b.z0)/N(b.z1-b.z0);
+      const ax=AX[k];
+      if(ax){ const pr=(x-ax.P0[0])*ax.A[0]+(y-ax.P0[1])*ax.A[1]+(z-ax.P0[2])*ax.A[2]; t=(pr-ax.min)/ax.span; }
+    }
     a=Math.min(1,Math.max(0,a)); t=Math.min(1,Math.max(0,t));
-    const R=ATLAS[k]||ATLAS.misc;
+    /* island keys are sr/sl but the atlas rects are sleeveR/sleeveL: the missing
+       mapping sent both sleeves into the misc panel, which painted the arms with
+       the collar colour. */
+    const R = k==='sr'?ATLAS.sleeveR : k==='sl'?ATLAS.sleeveL : (ATLAS[k]||ATLAS.misc);
     uv.setXY(i, R.x+a*R.w, R.y+(1-t)*R.h);
   }
   uv.needsUpdate=true; geo.userData.__packed=true;
@@ -861,13 +897,18 @@ function buildKitAtlas(spec){
     }
     const cut=ry+rh*0.46;
     x.fillStyle=spec.trim||'#FFFFFF'; x.fillRect(rx, cut-rh*0.022, rw, rh*0.022);
-    // below the short-sleeve hem the shirt mesh has no fabric: cut the atlas to
-    // alpha 0 so the player's own arm (body mesh) shows through instead of a
-    // painted-on skin colour, which never matches the body under stage lighting.
-    x.clearRect(rx, cut, rw, rh-(cut-ry));
+    // the player model has no arm geometry of its own - the shirt mesh IS the arm -
+    // so below the short-sleeve hem we paint skin, warm enough to sit with the face
+    // and shaded across the tube so the arm keeps its roundness.
+    x.fillStyle=spec.skin||'#C08A63'; x.fillRect(rx, cut, rw, rh-(cut-ry));
+    const gk2=x.createLinearGradient(rx,0,rx+rw,0);
+    gk2.addColorStop(0,'rgba(0,0,0,.42)'); gk2.addColorStop(.30,'rgba(255,255,255,.10)');
+    gk2.addColorStop(.62,'rgba(0,0,0,.10)'); gk2.addColorStop(1,'rgba(0,0,0,.46)');
+    x.fillStyle=gk2; x.fillRect(rx, cut, rw, rh-(cut-ry));
     x.restore();
   });
-  x.fillStyle=spec.collar||spec.trim||'#FFFFFF'; x.fillRect(MI.x*S,MI.y*S,MI.w*S,MI.h*S);
+  if(location.search.includes('clearmisc')) x.clearRect(MI.x*S,MI.y*S,MI.w*S,MI.h*S);
+  else { x.fillStyle=spec.collar||spec.trim||'#FFFFFF'; x.fillRect(MI.x*S,MI.y*S,MI.w*S,MI.h*S); }
   return c;
 }
 function drawShannonKit(){
@@ -884,7 +925,7 @@ function drawShannonKit(){
     collar: usePhoto? (photoKit.collar||PHOTO_KIT.trim) : '#FFFFFF',
     print: usePhoto? '#FFFFFF' : (kit.tx||'#D4AF37'),
     stripe: (usePhoto && /black|أسود/i.test(PHOTO_KIT.src)) ? 'rgba(255,255,255,.85)' : null,
-    skin: window.__skinTone || '#d7a884', era: state.legend|0, num, name:nm
+    skin: '#C08A63', era: state.legend|0, num, name:nm
   };
   const canvas = buildKitAtlas(spec);
   if(location.search.includes('atlas=1')){
@@ -1023,7 +1064,7 @@ gltfLoader.load(CHAR.file, (g)=>{
         } else {
           topsMat=o.material=new THREE.MeshStandardMaterial({roughness:.75, metalness:.05});
         }
-        topsObj=o;
+        topsObj=o; if(location.search.includes('noshirt')) o.visible=false;
       }
       if(o.name===CHAR.shorts){ bottomsMat=o.material= CHAR===CHARS.shannon
         ? new THREE.MeshPhysicalMaterial({color:'#BFC3CE', roughness:.92, metalness:0, sheen:.3, sheenRoughness:.85, sheenColor:new THREE.Color('#e8e8ee'), envMapIntensity:.3})
@@ -1035,7 +1076,7 @@ gltfLoader.load(CHAR.file, (g)=>{
       if(CHAR===CHARS.shannon && o.name==='Ch38_Body'){
         const om=o.material;
         try{ if(om.map && om.map.image){ window.__skinTone = dominantColour(om.map.image,{x0:0.25,y0:0.25,x1:0.75,y1:0.75}); } }catch(e){}
-        o.material=new THREE.MeshPhysicalMaterial({map:om.map, roughness:.64, metalness:0, sheen:.15, sheenRoughness:.85, sheenColor:new THREE.Color('#c98c6b'), envMapIntensity:.45});
+        o.material=new THREE.MeshPhysicalMaterial({map:om.map, color:new THREE.Color('#E3B694'), roughness:.64, metalness:0, sheen:.15, sheenRoughness:.85, sheenColor:new THREE.Color('#c98c6b'), envMapIntensity:.45});
         if(o.material.map) o.material.map.colorSpace=THREE.SRGBColorSpace;
       }
     }
