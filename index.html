@@ -288,6 +288,16 @@ body.lite #liteBadge{display:block}
   #prodThumb{width:34px;height:34px;border-radius:8px}
   #orderBtn{flex:1;height:40px;font-size:12px;min-width:0}
 }
+
+/* ===== squad switcher: three players on the stage ===== */
+#squadStrip{position:fixed; inset-inline:0; bottom:262px; display:flex; justify-content:center; gap:8px; z-index:38; pointer-events:none}
+#squadStrip .pchip{pointer-events:auto; display:flex; align-items:center; gap:6px; height:30px; padding:0 10px;
+  border-radius:999px; border:1px solid rgba(255,255,255,.16); background:rgba(10,12,20,.62);
+  color:#e9ecf4; font-size:12px; letter-spacing:.02em; backdrop-filter:blur(8px); cursor:pointer}
+#squadStrip .pchip .n{font-weight:700; color:var(--gold,#d4af37)}
+#squadStrip .pchip.on{background:#fff; color:#0b0d14; border-color:#fff}
+#squadStrip .pchip.on .n{color:#b01a25}
+@media (min-width:768px){ #squadStrip{bottom:auto; top:112px} }
 </style>
 </head>
 <body class="loading" dir="rtl">
@@ -324,6 +334,7 @@ body.lite #liteBadge{display:block}
 <div class="hud" id="legendStrip"></div>
 <div class="hud" id="productBar">
   <div id="dock">
+    <div id="squadStrip"></div>
     <div id="dockTop"><div id="swatches"></div><div id="sizes"></div></div>
     <div id="custRow">
       <input id="custName" maxlength="12" data-i18n-ph="namePh" placeholder="اسمك على الضهر">
@@ -369,6 +380,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
 /* ================= Data ================= */
 const LEGENDS = [
@@ -1531,6 +1543,11 @@ function animate(){
   const dt = Math.min(clock.getDelta(), .1);
   const t = clock.elapsedTime;
   if(mixer) mixer.update(dt);
+  if(typeof PLAYERS!=='undefined') PLAYERS.forEach(p=>{ if(p && p.mixer && p.mixer!==mixer) p.mixer.update(dt); });
+  if(typeof PLAYERS!=='undefined') PLAYERS.forEach(p=>{ if(!p) return; const g=p.group;
+    if(typeof p.tx==='number') g.position.x += (p.tx-g.position.x)*Math.min(1, dt*6.5);
+    if(typeof p.trot==='number') g.rotation.y += (p.trot-g.rotation.y)*Math.min(1, dt*6.5);
+  });
   if(mixamoPlayer){
     const want = (currentAction===waveAction)? .22 : 0;
     mixamoPlayer.rotation.y += (want - mixamoPlayer.rotation.y) * Math.min(1, dt*3.5);
@@ -1570,7 +1587,7 @@ document.getElementById('waveBtn').onclick = ()=>{
   waveTimer = setTimeout(()=>{ waveHold = false; playAction(idleAction,false,0.35); }, 1900);
 };
 document.getElementById('juggleBtn').onclick = ()=>{ if(passAction) playAction(passAction,true); };
-document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kickAction,true); };
+
 
 
 
@@ -1602,6 +1619,117 @@ function goCam(id, spd){
   if(camAnim.t>=1) camAnim = null;
 })();
 document.querySelectorAll('#presets .pill').forEach(p=>p.onclick=()=>goCam(p.dataset.cam));
+window.__stageReady=true;
+document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kickAction,true); };
+
+/* ================= Squad: three players on the stage =================
+   One loaded body, cloned twice. Each clone gets its own materials (so its kit can
+   differ), its own mixer (so they breathe out of step) and its own kit index.
+   Selecting a player rebinds the kit globals to that player and pans the camera, so
+   every existing kit/name/number path keeps working untouched. */
+const SQUAD_X = [-1.0, 0, 1.0];
+const SQUAD_NAMES = [{n:'7', ar:'الظهير', en:'Full-back'}, {n:'10', ar:'صانع اللعب', en:'Playmaker'}, {n:'9', ar:'المهاجم', en:'Striker'}];
+const PLAYERS = [];
+let activeIdx = 1;
+if(backPatch) backPatch.userData.__patch=1;
+if(chestPatch) chestPatch.userData.__patch=1;
+function grabParts(g){
+  const p={group:g, topsObj:null, topsMat:null, bottomsMat:null, socksMat:null, shortsTex:null, backPatch:null, chestPatch:null};
+  g.traverse(o=>{ if(o.isMesh){
+    if(o.name===CHAR.shirt){ p.topsObj=o; p.topsMat=o.material; }
+    if(o.name===CHAR.shorts){ p.bottomsMat=o.material; p.shortsTex=o.material && o.material.map; }
+    if(CHAR.socks && o.name===CHAR.socks) p.socksMat=o.material;
+  }});
+  return p;
+}
+function buildSquad(){
+  const hero=grabParts(mixamoPlayer);
+  hero.mixer=mixer; hero.idle=idleAction; hero.kit=state.kit;
+  PLAYERS[1]=hero;
+  [0,2].forEach(i=>{
+    const g=skClone(mixamoPlayer);
+    g.traverse(o=>{ if(o.userData && o.userData.__patch && o.parent) o.parent.remove(o); });
+    g.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); o.castShadow=true; } });
+    g.position.x=SQUAD_X[i]; g.position.z=-0.06;
+    g.rotation.y = i===0 ? 0.34 : -0.34;
+    scene.add(g);
+    const p=grabParts(g);
+    if(p.topsMat && p.topsMat.map){ p.topsMat.map=p.topsMat.map.clone(); p.topsMat.map.needsUpdate=true; }
+    if(p.bottomsMat && p.bottomsMat.map){ p.bottomsMat.map=p.bottomsMat.map.clone(); p.bottomsMat.map.needsUpdate=true; p.shortsTex=p.bottomsMat.map; }
+    p.mixer=new THREE.AnimationMixer(g);
+    p.idle=p.mixer.clipAction(idleAction.getClip()); p.idle.play();
+    p.kit=i; p.num=''; p.name=''; p.tx=SQUAD_X[i]; p.trot=g.rotation.y;
+    PLAYERS[i]=p;
+  });
+  PLAYERS.forEach((p,i)=>{ if(p && !p.kit && p.kit!==0) p.kit=i; });
+  PLAYERS[0].kit=2; PLAYERS[1].kit=0; PLAYERS[2].kit=1;
+  PLAYERS[1].tx=SQUAD_X[1]; PLAYERS[1].trot=0;
+  squadUI();
+}
+/* the squad carousel: the selected player takes the centre slot and the others slide
+   to the wings. Moving the players instead of the camera keeps the existing phone
+   framing exact, and the slide reads as a camera move. */
+function slotPlayer(i){
+  PLAYERS.forEach((p,k)=>{ if(!p) return;
+    const slot=((k-i+1)%3+3)%3;               // 0 = left wing, 1 = centre, 2 = right wing
+    p.tx = SQUAD_X[slot];
+    p.trot = slot===1 ? 0 : (slot===0 ? 0.34 : -0.34);
+  });
+}
+function usePlayer(i){
+  if(i===activeIdx || !PLAYERS[i]) return;
+  PLAYERS[activeIdx].kit=state.kit;
+  activeIdx=i;
+  const p=PLAYERS[i];
+  mixamoPlayer=p.group; mixer=p.mixer;
+  topsObj=p.topsObj; topsMat=p.topsMat; bottomsMat=p.bottomsMat;
+  socksMat=p.socksMat; shortsTex=p.shortsTex;
+  backPatch=p.backPatch; chestPatch=p.chestPatch;
+  idleAction=p.idle; waveAction=null; passAction=null; kickAction=null;
+  currentAction=p.idle; waveHold=false;
+  state.kit=p.kit;
+  document.querySelectorAll('.sw').forEach((x,j)=>x.classList.toggle('on', j===p.kit));
+  applyKitTint(); if(CHAR===CHARS.shannon) drawShannonKit();
+  makeBackPatch(); makeChestPatch();
+  p.shortsTex=shortsTex; p.backPatch=backPatch; p.chestPatch=chestPatch;
+  slotPlayer(i);
+  squadUI();
+}
+function squadUI(){
+  const el=document.getElementById('squadStrip'); if(!el) return;
+  if(!el.children.length){
+    SQUAD_NAMES.forEach((nm,i)=>{
+      const b=document.createElement('button');
+      b.className='pchip'; b.type='button';
+      b.innerHTML='<span class="n">'+nm.n+'</span><span class="lbl"></span>';
+      b.onclick=()=>usePlayer(i);
+      el.appendChild(b);
+    });
+  }
+  [...el.children].forEach((b,i)=>{
+    b.classList.toggle('on', i===activeIdx);
+    b.querySelector('.lbl').textContent = state.lang==='ar' ? SQUAD_NAMES[i].ar : SQUAD_NAMES[i].en;
+    b.setAttribute('aria-pressed', String(i===activeIdx));
+  });
+}
+/* tap a player to select him */
+(function squadTap(){
+  const ray=new THREE.Raycaster(), v2=new THREE.Vector2();
+  app.addEventListener('pointerup', ev=>{
+    if(!PLAYERS.length) return;
+    if(ev.target && ev.target.closest && ev.target.closest('button,#dockTop,#squadStrip,#presets,#tools,#legendStrip')) return;
+    const r=app.getBoundingClientRect();
+    v2.set(((ev.clientX-r.left)/r.width)*2-1, -((ev.clientY-r.top)/r.height)*2+1);
+    ray.setFromCamera(v2, camera);
+    const hits=ray.intersectObjects(PLAYERS.filter(Boolean).map(p=>p.group), true);
+    if(!hits.length) return;
+    let o=hits[0].object;
+    while(o && !PLAYERS.some(p=>p && p.group===o)) o=o.parent;
+    const i=PLAYERS.findIndex(p=>p && p.group===o);
+    if(i>=0) usePlayer(i);
+  }, {passive:true});
+})();
+(function trySquad(n){ if(window.__stageReady && mixamoPlayer && idleAction && !PLAYERS.length){ try{ buildSquad(); const _sq=(location.search.match(/squad=(\d)/)||[])[1]; if(_sq!==undefined) setTimeout(()=>usePlayer(parseInt(_sq)),500); }catch(e){ console.warn('squad failed',e); } } else if(n<60 && !PLAYERS.length){ setTimeout(()=>trySquad(n+1),150); } })(0);
 
 /* ================= UI: legends ================= */
 const strip = document.getElementById('legendStrip');
