@@ -652,7 +652,7 @@ function getClothNormal(){
     x.fillStyle=i%4?'rgb(128,122,255)':'rgb(128,134,255)'; x.fillRect(0,i,512,1);
   }
   clothNormalTex=new THREE.CanvasTexture(c);
-  clothNormalTex.wrapS=clothNormalTex.wrapT=THREE.RepeatWrapping; clothNormalTex.repeat.set(4,4);
+  clothNormalTex.wrapS=clothNormalTex.wrapT=THREE.RepeatWrapping; clothNormalTex.repeat.set(20,20);
   return clothNormalTex;
 }
 /* ================= Kit pipeline: real product photo -> 3D shirt =================
@@ -672,12 +672,22 @@ function repackShirtUV(geo){
   if(!geo || geo.userData.__packed) return;
   const uv=geo.attributes.uv, pos=geo.attributes.position; if(!uv||!pos) return;
   const n=uv.count, cls=new Array(n), B={};
+  /* classify by the mesh's OWN uv islands: the two sleeve islands are checked
+     first because their bounding boxes overlap the torso islands. */
+  const ISL=[['sr',[0.27,0.48],[0.36,0.65]],['sl',[0.79,0.99],[0.53,0.82]],
+             ['front',[0.00,0.36],[0.13,0.56]],['back',[0.39,0.71],[0.60,1.00]]];
   for(let i=0;i<n;i++){
-    const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
-    const k=(x>0.30)?'sr':(x<-0.30)?'sl':(z>=0?'front':'back');
+    const u=uv.getX(i), v=uv.getY(i);
+    let k='misc';
+    for(let s=0;s<ISL.length;s++){
+      const b=ISL[s];
+      if(u>=b[1][0]-0.004 && u<=b[1][1]+0.004 && v>=b[2][0]-0.004 && v<=b[2][1]+0.004){ k=b[0]; break; }
+    }
     cls[i]=k;
-    const b=B[k]||(B[k]={y0:1e9,y1:-1e9,z0:1e9,z1:-1e9});
-    b.y0=Math.min(b.y0,y); b.y1=Math.max(b.y1,y); b.z0=Math.min(b.z0,z); b.z1=Math.max(b.z1,z);
+    const st=B[k]||(B[k]={y0:1e9,y1:-1e9,z0:1e9,z1:-1e9});
+    const y=pos.getY(i), z=pos.getZ(i);
+    st.y0=Math.min(st.y0,y); st.y1=Math.max(st.y1,y);
+    st.z0=Math.min(st.z0,z); st.z1=Math.max(st.z1,z);
   }
   const N=v=>Math.max(1e-5,v);
   for(let i=0;i<n;i++){
@@ -686,7 +696,7 @@ function repackShirtUV(geo){
     let a=0.5, t=(y-b.y0)/N(b.y1-b.y0);
     if(k==='front') a=0.5+Math.atan2(x, Math.max(0.004,z))/Math.PI;
     else if(k==='back') a=0.5-Math.atan2(x, Math.max(0.004,-z))/Math.PI;
-    else a=(z-b.z0)/N(b.z1-b.z0);
+    else if(k==='sr'||k==='sl') a=(z-b.z0)/N(b.z1-b.z0);
     a=Math.min(1,Math.max(0,a)); t=Math.min(1,Math.max(0,t));
     const R=ATLAS[k]||ATLAS.misc;
     uv.setXY(i, R.x+a*R.w, R.y+(1-t)*R.h);
@@ -830,7 +840,7 @@ function buildKitAtlas(spec){
     x.save(); x.beginPath(); x.rect(rx,ry,rw,rh); x.clip();
     x.fillStyle=spec.sleeve||spec.base; x.fillRect(rx,ry,rw,rh);
     const gs=x.createLinearGradient(rx,0,rx+rw,0);
-    gs.addColorStop(0,'rgba(0,0,0,.34)'); gs.addColorStop(.42,'rgba(255,255,255,.07)'); gs.addColorStop(1,'rgba(0,0,0,.40)');
+    gs.addColorStop(0,'rgba(0,0,0,.34)'); gs.addColorStop(.42,'rgba(255,255,255,.03)'); gs.addColorStop(1,'rgba(0,0,0,.40)');
     x.fillStyle=gs; x.fillRect(rx,ry,rw,rh);
     if(spec.stripe){
       x.fillStyle=spec.stripe;
@@ -856,12 +866,12 @@ function drawShannonKit(){
   const spec = {
     img: usePhoto? photoKit.img : null,
     base, baseDark: usePhoto? base : '#7A0719',
-    sleeve: usePhoto? (photoKit.sleeve||base) : base,
+    sleeve: usePhoto? base : base,
     trim: usePhoto? PHOTO_KIT.trim : (kit.id==='home'? '#D4AF37' : kit.trim),
     collar: usePhoto? (photoKit.collar||PHOTO_KIT.trim) : '#FFFFFF',
     print: usePhoto? '#FFFFFF' : (kit.tx||'#D4AF37'),
     stripe: (usePhoto && /black|أسود/i.test(PHOTO_KIT.src)) ? 'rgba(255,255,255,.85)' : null,
-    skin:'#c08a63', era: state.legend|0, num, name:nm
+    skin: window.__skinTone || '#d7a884', era: state.legend|0, num, name:nm
   };
   const canvas = buildKitAtlas(spec);
   if(location.search.includes('atlas=1')){
@@ -875,7 +885,7 @@ function drawShannonKit(){
   const _prevMap=topsMat.map;
   const _apply=()=>{
     if(topsMat.map && topsMat.map!==t) topsMat.map.dispose();
-    topsMat.map=t; topsMat.roughness=usePhoto?.94:.88; topsMat.metalness=0; topsMat.normalScale.set(usePhoto?.32:.55, usePhoto?.32:.55); topsMat.sheen=usePhoto?.12:.28; topsMat.needsUpdate=true;
+    topsMat.map=t; topsMat.roughness=usePhoto?.90:.86; topsMat.metalness=0; topsMat.normalScale.set(usePhoto?.20:.30, usePhoto?.20:.30); topsMat.sheen=usePhoto?.12:.28; topsMat.needsUpdate=true;
   };
   if(!_prevMap || window.__instantSwap){ _apply(); }
   else {
@@ -996,7 +1006,7 @@ gltfLoader.load(CHAR.file, (g)=>{
       if(o.name===CHAR.shirt){
         if(CHAR===CHARS.shannon){
           repackShirtUV(o.geometry);
-          topsMat=o.material=new THREE.MeshPhysicalMaterial({metalness:0, roughness:.9, normalMap:getClothNormal(), normalScale:new THREE.Vector2(.55,.55), sheen:.28, sheenRoughness:.9, sheenColor:new THREE.Color('#d9d9d9'), envMapIntensity:.4});
+          topsMat=o.material=new THREE.MeshPhysicalMaterial({metalness:0, roughness:.9, normalMap:getClothNormal(), normalScale:new THREE.Vector2(.30,.30), sheen:.28, sheenRoughness:.9, sheenColor:new THREE.Color('#d9d9d9'), envMapIntensity:.4});
         } else {
           topsMat=o.material=new THREE.MeshStandardMaterial({roughness:.75, metalness:.05});
         }
@@ -1011,6 +1021,7 @@ gltfLoader.load(CHAR.file, (g)=>{
         : new THREE.MeshStandardMaterial({color:'#F5F5F7', roughness:.6}); }
       if(CHAR===CHARS.shannon && o.name==='Ch38_Body'){
         const om=o.material;
+        try{ if(om.map && om.map.image){ window.__skinTone = dominantColour(om.map.image,{x0:0.25,y0:0.25,x1:0.75,y1:0.75}); } }catch(e){}
         o.material=new THREE.MeshPhysicalMaterial({map:om.map, roughness:.64, metalness:0, sheen:.15, sheenRoughness:.85, sheenColor:new THREE.Color('#c98c6b'), envMapIntensity:.45});
         if(o.material.map) o.material.map.colorSpace=THREE.SRGBColorSpace;
       }
