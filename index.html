@@ -31,10 +31,10 @@ h1,h2,h3,.hfont{font-family:'Cairo',sans-serif}
 #orderBtn::after{content:'';position:absolute;inset:0;transform:translateX(-120%) skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.26),transparent);animation:ctaSheen 5.2s ease-in-out infinite;pointer-events:none}
 @keyframes ctaSheen{0%,78%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(140%) skewX(-20deg)}}
 .confetti{position:fixed;top:-12px;width:7px;height:14px;z-index:60;pointer-events:none;border-radius:1px}
-#kitRow{display:flex;gap:8px;margin:0 0 10px;align-items:stretch}
-.kc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:0;background:rgba(10,15,24,.72);border:1px solid rgba(255,255,255,.12);color:#D8D8E0;font:700 10.5px Cairo,Arial;padding:8px 4px 0;border-radius:4px;cursor:pointer;overflow:hidden;backdrop-filter:blur(10px);transition:transform .18s,border-color .18s}
-.kc img{width:100%;height:52px;object-fit:contain;filter:drop-shadow(0 5px 12px rgba(0,0,0,.55))}
-.kc .plus{height:52px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#8A8A98;width:100%}
+#kitRow{display:flex;gap:10px;margin:0 0 10px;align-items:stretch}
+.kc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:0;background:rgba(10,15,24,.72);border:1px solid rgba(255,255,255,.12);color:#D8D8E0;font:700 11.5px Cairo,Arial;padding:10px 6px 0;border-radius:4px;cursor:pointer;overflow:hidden;backdrop-filter:blur(10px);transition:transform .18s,border-color .18s}
+.kc img{width:100%;height:118px;object-fit:contain;filter:drop-shadow(0 5px 12px rgba(0,0,0,.55))}
+.kc .plus{height:118px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#8A8A98;width:100%}
 .kc span{display:block;width:100%;text-align:center;padding:4px 2px;margin-top:4px;border-top:1px solid rgba(255,255,255,.08);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kc.on{background:rgba(212,175,55,.14);border-color:rgba(255,255,255,.92);color:#F6E7AE;transform:scale(1.03)}
 .kc.on span{border-top-color:var(--gold);box-shadow:inset 0 2px 0 var(--gold)}
@@ -179,7 +179,7 @@ body.lite #liteBadge{display:block}
 #miniTools{display:flex;gap:6px}
 #miniTools .tool{width:36px;height:36px;font-size:15px;flex:1}
 #productBar{background:none;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 10px);bottom:0}
-#dock{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);border-radius:0;padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:520px;margin-inline:auto;width:100%;background:rgba(14,16,24,.78)}
+#dock{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);border-radius:0;padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-width:580px;margin-inline:auto;width:100%;background:rgba(14,16,24,.78)}
 #dockTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #swatches{margin:0;gap:9px}
 .sw{width:28px;height:28px}
@@ -200,7 +200,7 @@ body.lite #liteBadge{display:block}
 .legendChip .num{font-size:17px}
 #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 190px)}
 @media (max-width:767px){ #legendBio{display:none} .vside{display:none!important} }
-@media (min-width:768px){ #legendInfo{top:104px;inset-inline:auto;inset-inline-end:34px;text-align:start;max-width:280px} #legendName{font-size:26px;line-height:1.15} #presets{inset-inline:0;top:60px;bottom:auto;height:auto} #presets .pill{height:auto} #tools{top:190px;inset-inline-start:auto;inset-inline-end:24px} #legendStrip{inset-inline:auto;inset-inline-start:24px;top:190px;bottom:auto;flex-direction:column} #legendBio{display:none} #legendInfo{top:108px} #dock{max-width:560px} }
+@media (min-width:768px){ #legendInfo{top:104px;inset-inline:auto;inset-inline-end:34px;text-align:start;max-width:280px} #legendName{font-size:26px;line-height:1.15} #presets{inset-inline:0;top:60px;bottom:auto;height:auto} #presets .pill{height:auto} #tools{top:190px;inset-inline-start:auto;inset-inline-end:24px} #legendStrip{inset-inline:auto;inset-inline-start:24px;top:190px;bottom:auto;flex-direction:column} #legendBio{display:none} #legendInfo{top:108px} #dock{max-width:600px} }
 .vside{display:none!important}
 </style>
 </head>
@@ -344,6 +344,7 @@ scene.background = new THREE.Color('#07090F');
 scene.fog = new THREE.Fog('#07090F', 9, 22);
 
 const camera = new THREE.PerspectiveCamera(30, innerWidth/innerHeight, .1, 60);
+camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.10), innerWidth, innerHeight);
 camera.position.set(1.6, 2.5, 6.6); if(!location.search.includes('shot=1')) setTimeout(()=>goCam('front',.014), 120);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -361,14 +362,12 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), .04).texture;
 scene.environmentIntensity = .55;
 
 /* 3-point broadcast rig */
-const key = new THREE.DirectionalLight('#F4F8FF', 1.75); key.position.set(3.2, 4.8, 3.4); key.castShadow=true; key.shadow.mapSize.set(_coarse?512:1024,_coarse?512:1024); key.shadow.bias=-.0004; key.shadow.radius=3.5; key.target.position.set(0,1,0); scene.add(key.target); Object.assign(key.shadow.camera,{left:-2,right:2,top:2.6,bottom:-1,near:1,far:14}); key.shadow.camera.updateProjectionMatrix(); scene.add(key);
-const rimL = new THREE.DirectionalLight('#CFE4FF', 2.8); rimL.position.set(-2.4, 3.6, -2.8); scene.add(rimL);
-const rimR = new THREE.DirectionalLight('#C8102E', 1.2); rimR.position.set(2.4, 2.2, -2.6); scene.add(rimR);
+const key = new THREE.DirectionalLight('#FFF6EB', 2.2); key.position.set(1.8, 2.8, 3.2); key.castShadow=true; key.shadow.mapSize.set(_coarse?512:1024,_coarse?512:1024); key.shadow.bias=-.0004; key.shadow.radius=3.5; key.target.position.set(0,1,0); scene.add(key.target); Object.assign(key.shadow.camera,{left:-2,right:2,top:2.6,bottom:-1,near:1,far:14}); key.shadow.camera.updateProjectionMatrix(); scene.add(key);
+const rimL = new THREE.DirectionalLight('#CFE4FF', 1.8); rimL.position.set(-2.2, 2.6, -2.4); scene.add(rimL);
+const rimR = new THREE.DirectionalLight('#CFE4FF', 1.4); rimR.position.set(2.4, 2.4, -2.2); scene.add(rimR);
 /* broadcast separation: two cool rims from behind the shoulders, so the silhouette
    pops off the dark void without washing the jersey flat the way a global cool
    light did. */
-const shRimA = new THREE.DirectionalLight('#CFE4FF', 2.2); shRimA.position.set(-1.9, 2.35, -2.4); scene.add(shRimA);
-const shRimB = new THREE.DirectionalLight('#CFE4FF', 1.9); shRimB.position.set(1.9, 2.35, -2.4); scene.add(shRimB);
 const warmFill = new THREE.PointLight('#ffd6be', .35, 6, 2); warmFill.position.set(0, .4+.8, 2.2); scene.add(warmFill);
 let keyPulse=0; const KEY_BASE=1.75;
 const bounce = new THREE.PointLight('#C8102E', 2, 7, 2); bounce.position.set(0, .25, 1.4); scene.add(bounce);
@@ -1316,7 +1315,7 @@ document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kic
 
 /* ================= Camera presets ================= */
 const CAMS = {
-  front: {pos:[1.30,1.86,4.60], tgt:[0,1.44,0]},
+  front: {pos:[1.42,1.92,5.05], tgt:[0,1.40,0]},
   fabric:{pos:[.45,2.0,1.6], tgt:[0,2.0,0]},
   back:  {pos:[-.45,1.85,-4.95], tgt:[0,1.45,0]},
   side:  {pos:[5.0,1.62,0], tgt:[0,1.5,0]},
@@ -1497,7 +1496,9 @@ addEventListener('pageshow',e=>{ if(e.persisted) clock.getDelta(); });
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(topsMat&&topsMat._pend) return; window.__instantSwap=true; try{ rebuildKit(); }catch(e){} window.__instantSwap=false; });
 addEventListener('resize', ()=>{
   if(document.activeElement && document.activeElement.tagName==='INPUT' && innerWidth<768) return;
-  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  camera.aspect = innerWidth/innerHeight;
+  camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight*.10), innerWidth, innerHeight);
+  camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 const SHOT = location.search.includes('shot=1');
