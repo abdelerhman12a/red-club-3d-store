@@ -642,8 +642,10 @@ ball.castShadow=true; ball.position.set(-.37, .91, .50); scene.add(ball);
 const podium = new THREE.Mesh(new THREE.CylinderGeometry(0.92,1.02,.12,48),
   new THREE.MeshPhysicalMaterial({color:'#11131A', roughness:.5, metalness:.2, envMapIntensity:.2}));
 podium.material.envMapIntensity = .25; podium.position.y = .74; scene.add(podium);
-const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06,.008,10,64),
-  new THREE.MeshPhysicalMaterial({color:'#D4AF37', roughness:.34, metalness:.8, emissive:'#3a2f10', emissiveIntensity:.18}));
+/* a fine gold rim, not a bright hoop: ~2px on a phone, slightly translucent so it
+   reads as an inlaid edge rather than a glowing ring */
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06,.0045,10,72),
+  new THREE.MeshPhysicalMaterial({color:'#D4AF37', roughness:.4, metalness:.75, emissive:'#3a2f10', emissiveIntensity:.15, transparent:true, opacity:.78, depthWrite:false}));
 ring.rotation.x = Math.PI/2; ring.position.y = .803; scene.add(ring);
 // stage light pooling on the floor around the podium base: a wide, very soft ring so the
 // platform reads as lit from above instead of pasted on the floor
