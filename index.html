@@ -1016,6 +1016,7 @@ function buildKitAtlas(spec){
   // sleeves: fabric tube, short-sleeve cut, hem band
   [SR,SL].forEach(R=>{
     const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
+    x.fillStyle=spec.sleeve||spec.base; x.fillRect(rx-8,ry-8,rw+16,rh+16);
     x.save(); x.beginPath(); x.rect(rx,ry,rw,rh); x.clip();
     x.fillStyle=spec.sleeve||spec.base; x.fillRect(rx,ry,rw,rh);
     const gs=x.createLinearGradient(rx,0,rx+rw,0);
@@ -1025,19 +1026,39 @@ function buildKitAtlas(spec){
       x.fillStyle=spec.stripe;
       for(let k=0;k<3;k++){ x.fillRect(rx+rw*(0.16+k*0.10), ry, rw*0.035, rh*0.52); }
     }
-    const cut=ry+rh*0.46;
-    /* a bright hem band reads as a stray white line on a photo kit, so the photo path
-       gets a shadowed fold there instead of the trim colour. */
-    x.fillStyle = spec.img ? 'rgba(0,0,0,.34)' : (spec.trim||'#FFFFFF');
-    x.fillRect(rx, cut-rh*0.022, rw, rh*0.022);
+    /* the two sleeve islands do not sit at the same height on the arm, so the left one
+       needs a shorter cut to put both hems level on the model */
+    const cut=ry+rh*(R===SL?0.34:0.46);
+    /* no trim band at the hem: the sleeve UV wraps over the shoulder cap, so a bright
+       bar there reads as a gold sliver running diagonally up the shoulder. A soft fold
+       shadow and a thin dark edge define the hem instead. */
+    const fh=rh*0.030;
+    /* the sleeve island's v axis does not run straight down the arm, so a horizontal
+       line in UV space lands as a diagonal on the model. Rotate the hem about the
+       island centre to square it up on the arm; the two sleeves mirror, hence the
+       opposite sign. */
+    x.save();
+    const _ang=(R===SR?1:-1)*0.15;
+    x.translate(rx+rw/2,cut); x.rotate(_ang); x.translate(-(rx+rw/2),-cut);
+    const gf=x.createLinearGradient(0,cut-fh,0,cut);
+    gf.addColorStop(0,'rgba(0,0,0,0)'); gf.addColorStop(.72,'rgba(0,0,0,.18)'); gf.addColorStop(1,'rgba(0,0,0,.38)');
+    x.fillStyle=gf; x.fillRect(rx, cut-fh, rw, fh);
+    x.fillStyle='rgba(0,0,0,.34)'; x.fillRect(rx, cut-2, rw, 2);
     // the player model has no arm geometry of its own - the shirt mesh IS the arm -
     // so below the short-sleeve hem we paint skin, warm enough to sit with the face
     // and shaded across the tube so the arm keeps its roundness.
-    x.fillStyle=spec.skin||'#C08A63'; x.fillRect(rx, cut, rw, rh-(cut-ry));
+    x.fillStyle=spec.skin||'#BC835C'; x.fillRect(rx, cut, rw, rh-(cut-ry));
+    /* ambient occlusion right under the hem, a soft lift down the bicep and a cooler
+       wrist so the arm reads as skin in shade instead of a flat mannequin limb */
+    const gsk=x.createLinearGradient(0,cut,0,ry+rh);
+    gsk.addColorStop(0,'rgba(0,0,0,.40)'); gsk.addColorStop(.09,'rgba(0,0,0,.12)');
+    gsk.addColorStop(.42,'rgba(255,255,255,.05)'); gsk.addColorStop(.80,'rgba(0,0,0,.06)'); gsk.addColorStop(1,'rgba(0,0,0,.18)');
+    x.fillStyle=gsk; x.fillRect(rx, cut, rw, rh-(cut-ry));
     const gk2=x.createLinearGradient(rx,0,rx+rw,0);
     gk2.addColorStop(0,'rgba(0,0,0,.42)'); gk2.addColorStop(.30,'rgba(255,255,255,.10)');
     gk2.addColorStop(.62,'rgba(0,0,0,.10)'); gk2.addColorStop(1,'rgba(0,0,0,.46)');
     x.fillStyle=gk2; x.fillRect(rx, cut, rw, rh-(cut-ry));
+    x.restore();
     x.restore();
   });
   if(location.search.includes('clearmisc')) x.clearRect(MI.x*S,MI.y*S,MI.w*S,MI.h*S);
@@ -1063,7 +1084,7 @@ function shirtThumb(srcImg, crop, w, h){
 function paintKitCards(){
   try{
     const cvs=buildKitAtlas({base:'#B3122B', trim:'#D4AF37', collar:'#FFFFFF', print:'#FFFFFF',
-                             sleeve:'#B3122B', skin:'#C08A63', num:'22', name:'', era:22});
+                             sleeve:'#B3122B', skin:'#BC835C', num:'22', name:'', era:22});
     const b=document.getElementById('kRedClub');
     if(b) b.innerHTML='<img alt="" src="'+shirtThumb(cvs,[0,0,0.484*2048,0.605*2048],152,172)+'"><span>هوية RED CLUB</span>';
   }catch(e){}
@@ -1093,7 +1114,7 @@ function drawShannonKit(){
     collar: usePhoto? (photoKit.collar||PHOTO_KIT.trim) : '#FFFFFF',
     print: usePhoto? '#FFFFFF' : (kit.tx||'#D4AF37'),
     stripe: (usePhoto && /black|أسود/i.test(PHOTO_KIT.src)) ? 'rgba(255,255,255,.85)' : null,
-    skin: '#C08A63', era: state.legend|0, num, name:nm
+    skin: '#BC835C', era: state.legend|0, num, name:nm
   };
   const canvas = buildKitAtlas(spec);
   if(location.search.includes('atlas=1')){
