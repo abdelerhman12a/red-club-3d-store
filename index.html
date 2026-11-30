@@ -935,7 +935,7 @@ function loadPhotoKit(src){
     /* the sleeve patch used to be sampled from the upper-left corner of the photo, which
        on a product shot is the studio background - the sleeves came out studio grey. Use the
        shirt body colour instead so the whole garment reads as one shirt. */
-    im.onload=()=>{ photoKit.img=im; photoKit.base=dominantColour(im); photoKit.collar=dominantColour(im,{x0:0.40,y0:0.02,x1:0.60,y1:0.09}); photoKit.sleeve=photoKit.base; res(im); };
+    im.onload=()=>{ photoKit.img=im; photoKit.box=trimToSubject(im); photoKit.base=dominantColour(im); photoKit.collar=dominantColour(im,{x0:0.40,y0:0.02,x1:0.60,y1:0.09}); photoKit.sleeve=photoKit.base; res(im); };
     im.onerror=()=>{ console.warn('photo kit failed', src); res(null); };
     im.src=src;
   });
@@ -956,11 +956,44 @@ function dominantColour(img, box){
     return `rgb(${Math.round(r/take.length)},${Math.round(g/take.length)},${Math.round(b2/take.length)})`;
   }catch(e){ return '#15151b'; }
 }
-function drawCover(x,img,R,S){
+/* Fit the whole photo inside the island instead of cropping it to fill: a product shot
+   keeps its own proportions, and the island area the photo does not cover is painted with
+   the shirt's own colour, so the garment on the player looks like the garment in the photo
+   rather than a zoomed crop of it. */
+/* Find the garment inside a product photo: the corners give the studio background colour,
+   everything far enough from it is the shirt. Returns a normalised crop box so the photo can
+   be scaled to FILL the shirt island instead of showing its background on the chest. */
+function trimToSubject(img){
+  try{
+    const n=140, c=document.createElement('canvas'); c.width=c.height=n;
+    const x=c.getContext('2d'); x.drawImage(img,0,0,n,n);
+    const d=x.getImageData(0,0,n,n).data;
+    const px=(i,j)=>{ const k=(j*n+i)*4; return [d[k],d[k+1],d[k+2]]; };
+    const corners=[px(2,2),px(n-3,2),px(2,n-3),px(n-3,n-3)];
+    const bg=[0,1,2].map(ch=>Math.round(corners.reduce((a,p)=>a+p[ch],0)/4));
+    let x0=n,y0=n,x1=0,y1=0;
+    for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+      const p=px(i,j);
+      if(Math.abs(p[0]-bg[0])+Math.abs(p[1]-bg[1])+Math.abs(p[2]-bg[2])>70){
+        if(i<x0)x0=i; if(i>x1)x1=i; if(j<y0)y0=j; if(j>y1)y1=j;
+      }
+    }
+    if(x1<=x0 || y1<=y0) return null;
+    const w=(x1-x0+1)/n, h=(y1-y0+1)/n;
+    if(w<0.18 || h<0.18) return null;      // nothing convincing found
+    const mx=w*0.05, my=h*0.05;
+    return { x:Math.max(0,(x0/n)-mx), y:Math.max(0,(y0/n)-my),
+             w:Math.min(1,w+mx*2), h:Math.min(1,h+my*2) };
+  }catch(e){ return null; }
+}
+function drawCover(x,img,R,S,padColour,box){
   const rx=R.x*S, ry=R.y*S, rw=R.w*S, rh=R.h*S;
-  const ia=img.width/img.height, ra=rw/rh;
-  let sw=img.width, sh=img.height, sx=0, sy=0;
-  if(ia>ra){ sw=img.height*ra; sx=(img.width-sw)/2; } else { sh=img.width/ra; sy=(img.height-sh)/2; }
+  const bx=box? box.x*img.width : 0, by=box? box.y*img.height : 0;
+  const bw=box? box.w*img.width : img.width, bh=box? box.h*img.height : img.height;
+  const ia=bw/bh, ra=rw/rh;
+  let sw=bw, sh=bh, sx=bx, sy=by;
+  if(ia>ra){ sw=bh*ra; sx=bx+(bw-sw)/2; } else { sh=bw/ra; sy=by+(bh-sh)/2; }
+  if(padColour){ x.fillStyle=padColour; x.fillRect(rx,ry,rw,rh); }
   x.drawImage(img, sx,sy,sw,sh, rx,ry,rw,rh);
 }
 function paintFabric(x,rx,ry,rw,rh,spec){
@@ -1055,8 +1088,8 @@ function buildKitAtlas(spec){
   x.fillStyle=spec.base||'#1b1b22'; x.fillRect(0,0,S,S);
   const FR=ATLAS.front, BK=ATLAS.back, SR=ATLAS.sleeveR, SL=ATLAS.sleeveL, MI=ATLAS.misc;
   if(spec.img){
-    drawCover(x, spec.img, FR, S);
-    drawCover(x, spec.img, BK, S);
+    drawCover(x, spec.img, FR, S, spec.base, spec.box);
+    drawCover(x, spec.img, BK, S, spec.base, spec.box);
     paintPhotoPrint(x, BK, S, spec);
   } else {
     paintDesignFront(x, FR, S, spec);
@@ -1180,6 +1213,7 @@ function drawShannonKit(){
   }
   const spec = {
     img: usePhoto? photoKit.img : null,
+    box: usePhoto? photoKit.box : null,
     base, baseDark: usePhoto? base : '#7A0719',
     sleeve: usePhoto? base : base,
     trim: usePhoto? PHOTO_KIT.trim : (kit.id==='home'? '#D4AF37' : kit.trim),
@@ -1222,6 +1256,7 @@ const BALL_REST_X=0.34, BALL_REST_Z=0.24;
 const BALL_STRIKE_KICK=new THREE.Vector3(-0.42, 0.8015+0.11, 0.22);
 const BALL_STRIKE=new THREE.Vector3(-0.13, 0.8015+0.11, 0.26);
 let currentAction=null, waveAction=null, passAction=null, playAction=null, updateBall=null, ballRest=null;
+let waveHold=false, waveTimer=0;
 
 const CHARS={
   remy:   {file:'player.glb',  shirt:'Tops',       shorts:'Bottoms',     shoes:'Shoes'},
@@ -1431,6 +1466,10 @@ gltfLoader.load(CHAR.file, (g)=>{
   gltfLoader.load('happy_idle.glb', (a)=>{
     idleAction = mixer.clipAction(remapClip(a.animations[0]));
     gltfLoader.load('waving.glb', (w)=>{
+      if(location.search.includes('clipinfo=1')){
+        const cl=w.animations[0];
+        document.title='CLIP:'+cl.name+' dur='+cl.duration.toFixed(2)+' tracks='+cl.tracks.length+' :: '+cl.tracks.slice(0,4).map(t=>t.name).join(' | ');
+      }
       waveAction = mixer.clipAction(remapClip(w.animations[0]));
       gltfLoader.load('soccer_pass.glb', (p)=>{
         passAction = mixer.clipAction(remapClip(p.animations[0]));
@@ -1448,7 +1487,14 @@ gltfLoader.load(CHAR.file, (g)=>{
             mixamoPlayer.position.y += (podiumTopY-minY);
           }
           ballRest();
-          mixer.addEventListener('finished', ()=> playAction(idleAction,false,0.3));
+          mixer.addEventListener('finished', (e)=>{ if(e.action===waveAction && waveHold) return; playAction(idleAction,false,0.3); });
+          /* ?wave=<seconds> plays the greeting and freezes it, for inspecting the pose */
+          const _WAVE_T=(location.search.match(/[?&]wave=([\d.]+)/)||[])[1];
+          if(_WAVE_T!=null){ setTimeout(()=>{ try{
+            if(idleAction) idleAction.stop();
+            waveAction.reset(); waveAction.play(); waveAction.paused=true; waveAction.time=parseFloat(_WAVE_T);
+            mixer.update(0); currentAction=waveAction;
+          }catch(e){} }, 600); }
           window.__ready=true;
         });
       });
@@ -1497,7 +1543,23 @@ function animate(){
   controls.update();
   renderer.render(scene, camera);
 }
-document.getElementById('waveBtn').onclick = ()=>{ if(waveAction){ waveAction.timeScale=.82; playAction(waveAction,true,.32); } };
+/* the supplier clip is only half a second long, so a single pass read as a flick and the
+   arm was back down before anyone saw it: play it three times, slightly slower */
+document.getElementById('waveBtn').onclick = ()=>{
+  if(!waveAction) return;
+  waveHold = true;
+  waveAction.reset();
+  waveAction.setLoop(THREE.LoopOnce, 1);
+  waveAction.clampWhenFinished = true;      // hold the hand up instead of dropping it
+  waveAction.enabled = true;
+  waveAction.setEffectiveTimeScale(.62);
+  waveAction.setEffectiveWeight(1);
+  waveAction.play();
+  if(currentAction && currentAction!==waveAction) currentAction.crossFadeTo(waveAction,.22,false);
+  currentAction = waveAction;
+  clearTimeout(waveTimer);
+  waveTimer = setTimeout(()=>{ waveHold = false; playAction(idleAction,false,0.35); }, 1900);
+};
 document.getElementById('juggleBtn').onclick = ()=>{ if(passAction) playAction(passAction,true); };
 document.getElementById('kickBtn').onclick = ()=>{ if(kickAction) playAction(kickAction,true); };
 
