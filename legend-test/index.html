@@ -6,19 +6,19 @@
 button{border:0;border-radius:999px;padding:12px 20px;font-size:15px;font-weight:600;background:#fff;color:#111;box-shadow:0 2px 8px #0003}
 button.on{background:#c8102e;color:#fff}
 #t{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:13px;color:#333}</style></head><body>
-<canvas id="c"></canvas><div id="t">Legend test (fictional player) - drag to rotate</div>
+<canvas id="c"></canvas><div id="t">Legend test (fictional player) - kicks the ball - drag to rotate</div>
 <div id="ui"><button data-k="0" class="on">Red</button><button data-k="1">Black</button><button data-k="2">White</button></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-const cv=document.getElementById('c');const r=new THREE.WebGLRenderer({canvas:cv,antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.outputColorSpace=THREE.SRGBColorSpace;
+const cv=document.getElementById('c');const r=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.outputColorSpace=THREE.SRGBColorSpace;
 const s=new THREE.Scene();s.background=new THREE.Color(0xe8e8ea);s.add(new THREE.HemisphereLight(0xffffff,0x888899,1.9));const d=new THREE.DirectionalLight(0xffffff,1);d.position.set(2,3,4);s.add(d);
 const cam=new THREE.PerspectiveCamera(30,1,.1,100);cam.position.set(0,0.95,5.6);
-const ctl=new OrbitControls(cam,cv);ctl.target.set(0,0.9,0);ctl.enablePan=false;ctl.enableDamping=true;ctl.minDistance=3;ctl.maxDistance=8;ctl.autoRotate=true;ctl.autoRotateSpeed=1.2;
+const ctl=new OrbitControls(cam,cv);ctl.target.set(0,0.9,0);ctl.enablePan=false;ctl.enableDamping=true;ctl.minDistance=3;ctl.maxDistance=8;ctl.autoRotate=false;ctl.autoRotateSpeed=1.2;
 const kitU={kit:{value:0}};
-function size(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.position.z=w/h<0.7?6.6:5.6;cam.updateProjectionMatrix();}
+function size(){const w=innerWidth,h=innerHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.position.z=w/h<0.7?7.2:5.6;cam.updateProjectionMatrix();}
 addEventListener('resize',size);size();
 new THREE.TextureLoader().load('legend_tex.png',tex=>{tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
 const mt=new THREE.MeshStandardMaterial({roughness:.8,side:THREE.DoubleSide});
@@ -42,11 +42,74 @@ mt.onBeforeCompile=sh=>{sh.uniforms.map2={value:tex};sh.uniforms.kit=kitU.kit;
  vec3 cc2=(kit>1.5)?vec3(0.62,0.04,0.07):vec3(0.95,0.78,0.25);float ring=smoothstep(0.022,0.026,cd);
  c=mix(c,mix(cc2,vec3(0.05),ring*0.6),crest*shirtM);
  c=mix(c,rp,shortM);c=mix(c,rk,sockM);
+ // flat zone colours where the front projection stretches (sides, back, hands)
+ vec3 skinF=vec3(0.68,0.47,0.36);
+ vec3 fShirt=ks*0.62; vec3 fShort=kp*0.78; vec3 fSock=kc*0.80;
+ vec3 cf=skinF; cf=mix(cf,fSock,sockM); cf=mix(cf,fShort,shortM); cf=mix(cf,fShirt,shirtM);
+ cf=mix(cf,vec3(0.05,0.05,0.06),1.0-smoothstep(0.13-e,0.13+e,y));
+ float wS=smoothstep(0.40,-0.05,vN0.z);
+ float handM=smoothstep(0.60,0.64,ax)*step(1.0,y)*step(y,1.6);
+ float armM=step(0.44,ax)*step(1.1,y)*step(y,1.6)*smoothstep(0.1,-0.3,vN0.z);
+ c=mix(c,cf,max(max(wS,handM),armM)); // hands/arms use flat skin
  float back=smoothstep(0.1,-0.4,vN0.z);
  if(vP.y>1.58)c=mix(c,vec3(0.07,0.05,0.04),back*smoothstep(1.60,1.66,vP.y));
  c=mix(c,c*0.85,back*0.5);
  diffuseColor.rgb=c;`);};
-new GLTFLoader().load('legend.glb',g=>{g.scene.traverse(o=>{if(o.isMesh)o.material=mt;});s.add(g.scene);document.title='ready';});});
+
+const gl=new GLTFLoader();const P0=0;
+const load=u=>new Promise(res=>gl.load(u,res));
+const P=new URLSearchParams(location.search);
+let mixer=null,ball=null,clipDur=1,legendRoot=null,hipsBone=null,kickT=0.5;
+Promise.all([load('legend.glb'),load('kick.glb')]).then(([g1,g2])=>{
+ g1.scene.traverse(o=>{if(o.isMesh)o.material=mt;});
+ const S1=g1.scene,S2=g2.scene;S1.updateMatrixWorld(true);S2.updateMatrixWorld(true);
+ const bones=(S,ref)=>{const m={};S.traverse(o=>{if(o.isBone||(ref&&ref[o.name]!==undefined))m[o.name]=o;});return m;};
+ const B1=bones(S1),B2=bones(S2,B1);
+ const wq=(b)=>{const q=new THREE.Quaternion();b.getWorldQuaternion(q);return q;};
+ const names=Object.keys(B1).filter(n=>B2[n]);
+ // order parents first
+ const depth=n=>{let d=0,o=B1[n];while(o.parent){d++;o=o.parent;}return d;};names.sort((a,b)=>depth(a)-depth(b));
+ const R1={},R2={};names.forEach(n=>{R1[n]=wq(B1[n]);R2[n]=wq(B2[n]);});
+ const hip2=B2['mixamorigHips'].position.clone(),hip1=B1['mixamorigHips'].position.clone();
+ const scale=hip1.y/hip2.y;
+ const clip=g2.animations[0];clipDur=clip.duration;
+ const mx=new THREE.AnimationMixer(S2);const act=mx.clipAction(clip);act.play();
+ const fps=30,N=Math.floor(clipDur*fps),times=[];const Q={},HP=[];names.forEach(n=>Q[n]=[]);
+ const tmp=new THREE.Quaternion();
+ for(let f=0;f<=N;f++){const t=f/fps;times.push(t);mx.setTime(t);S2.updateMatrixWorld(true);
+  const Wt={};
+  for(const n of names){
+   const d=wq(B2[n]).multiply(R2[n].clone().invert()); // world delta
+   const target=d.multiply(R1[n]);Wt[n]=target;
+   const pb=B1[n].parent;let pw;
+   if(pb&&Wt[pb.name])pw=Wt[pb.name];else{pw=new THREE.Quaternion();if(pb)pb.getWorldQuaternion(pw);}
+   const local=pw.clone().invert().multiply(target);Q[n].push(local.x,local.y,local.z,local.w);}
+  const hp=B2['mixamorigHips'].position;HP.push(hip1.x,hip1.y+(hp.y-hip2.y)*scale,hip1.z);}
+ const tracks=names.map(n=>new THREE.QuaternionKeyframeTrack(n+'.quaternion',times,Q[n]));
+ tracks.push(new THREE.VectorKeyframeTrack('mixamorigHips.position',times,HP));
+ const oc=new THREE.AnimationClip('kick',-1,tracks);
+ // find kick moment: frame where right foot is highest forward (max z of right foot in clip)
+ let best=0,bz=-1e9;for(let f=0;f<=N;f++){mx.setTime(f/fps);S2.updateMatrixWorld(true);const p=new THREE.Vector3();(B2['mixamorigRightFoot']||B2['mixamorigLeftFoot']).getWorldPosition(p);if(p.z>bz){bz=p.z;best=f/fps;}}
+ kickT=best;
+ mixer=new THREE.AnimationMixer(S1);const a=mixer.clipAction(oc);a.play();
+ // restore bind rotations? mixer overrides all listed bones
+ s.add(S1);legendRoot=S1;
+ // ball
+ const cvs=document.createElement('canvas');cvs.width=cvs.height=128;const cx=cvs.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,128,128);cx.fillStyle='#111';
+ for(const [x,y] of [[20,20],[64,10],[108,20],[40,64],[88,64],[20,108],[64,118],[108,108]]){cx.beginPath();for(let k=0;k<5;k++){const ang=k*Math.PI*2/5-Math.PI/2;cx.lineTo(x+14*Math.cos(ang),y+14*Math.sin(ang));}cx.fill();}
+ const bt=new THREE.CanvasTexture(cvs);bt.colorSpace=THREE.SRGBColorSpace;
+ ball=new THREE.Mesh(new THREE.SphereGeometry(0.11,24,16),new THREE.MeshStandardMaterial({map:bt,roughness:.5}));s.add(ball);
+ document.title='ready';
+ if(P.get('t')!==null){window.__setT(+P.get('t'));}
+});
+const clock=new THREE.Clock();let T=0;
+function ballAt(t){ // loop: ball waits near right foot, kicked at kickT, flies in arc, resets
+ const u=t%clipDur;const rest=new THREE.Vector3(0.12,0.11,0.32);
+ if(u<kickT){ball.position.copy(rest);ball.rotation.set(0,0,0);}
+ else{const k=(u-kickT)/Math.max(0.01,(clipDur-kickT));const kk=Math.min(1,k*1.4);
+  ball.position.set(rest.x+0.35*kk,0.11+Math.sin(kk*Math.PI)*0.55,rest.z+1.6*kk);ball.rotation.x=kk*9;ball.rotation.z=kk*3;}}
+window.__setT=(t)=>{T=t;if(mixer){mixer.setTime(t%clipDur);ballAt(t);}ctl.autoRotate=false;ctl.update();r.render(s,cam);document.title='rendered';};
 document.querySelectorAll('button').forEach(b=>b.onclick=()=>{kitU.kit.value=+b.dataset.k;document.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));});
-r.setAnimationLoop(()=>{ctl.update();r.render(s,cam);});
+if(P.get('t')===null)r.setAnimationLoop(()=>{const dt=clock.getDelta();T+=dt;if(mixer){mixer.update(dt);ballAt(T);}ctl.update();r.render(s,cam);});
+});
 </script></body></html>
